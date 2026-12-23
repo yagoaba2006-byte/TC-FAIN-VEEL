@@ -53,8 +53,25 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
     if (p && p.catch) p.catch(function () {
       video.muted = true;
       var p2 = video.play();
-      if (p2 && p2.catch) p2.catch(finish);   // lecture impossible (mode économie d'énergie…) : on entre sur le site
+      if (p2 && p2.catch) p2.catch(waitForTouch);
     });
+  }
+
+  // Si le téléphone refuse toute lecture automatique (mode économie d'énergie sur iPhone…),
+  // l'intro reste affichée et démarre au premier toucher, n'importe où sur l'écran (avec le son).
+  function waitForTouch() {
+    intro.classList.add('is-waiting');
+    function go(e) {
+      if (e && e.target === skip) return;
+      intro.removeEventListener('pointerdown', go);
+      intro.removeEventListener('keydown', go);
+      intro.classList.remove('is-waiting');
+      video.muted = false;
+      var p = video.play();
+      if (p && p.catch) p.catch(finish);
+    }
+    intro.addEventListener('pointerdown', go);
+    intro.addEventListener('keydown', go);
   }
 
   // fin de la vidéo (déjà blanche) : l'intro s'efface, le logo puis le reste apparaissent

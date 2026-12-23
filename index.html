@@ -43,9 +43,10 @@
 
 <!-- ============ INTRO VIDÉO (première visite seulement, peut être passée) ============ -->
 <div class="intro" id="intro">
-  <video class="intro__video" id="introVideo" playsinline preload="auto" poster="assets/video/intro-poster.jpg">
+  <video class="intro__video" id="introVideo" playsinline webkit-playsinline muted preload="auto" poster="assets/video/intro-poster.jpg">
     <source src="assets/video/intro.mp4" type="video/mp4">
   </video>
+  <p class="intro__hint" aria-hidden="true">Touchez l'écran</p>
   <button class="intro__skip" id="introSkip" type="button">Passer l'intro</button>
 </div>
 
