@@ -93,72 +93,53 @@ main, .footer { position: relative; z-index: 1; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 body.is-intro .hero__content > * { animation: none; opacity: 0; }
 
-/* ---------- Sections : le texte est posé sur le court, dans une brume blanche ---------- */
-.section { position: relative; min-height: 115vh; padding: 18vh 0; display: flex; align-items: center; }
-/* la brume : un dégradé blanc derrière le texte, qui laisse voir la scène ailleurs */
-.section--left::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(90deg, rgba(255,255,255,.94) 0%, rgba(255,255,255,.9) 38%, rgba(255,255,255,0) 62%); }
-.section--center::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(rgba(255,255,255,0) 6%, rgba(255,255,255,.92) 26%, rgba(255,255,255,.92) 74%, rgba(255,255,255,0) 94%); }
-.block { max-width: 560px; }
-.block--wide { max-width: 1040px; margin-inline: auto; }
+/* ---------- Sections : la scène 3D porte les informations ----------
+   Chaque section est haute : on y reste un moment pendant que la caméra se pose.
+   Le titre reste épinglé en haut, les étiquettes suivent les objets 3D. */
+.section { position: relative; min-height: 150vh; }
+.stage { position: sticky; top: 96px; width: min(1240px, 100% - 48px); margin: 0 auto; padding-top: 8vh; pointer-events: none; }
+.stage > * { pointer-events: auto; }
+.stage--bottom { top: auto; bottom: 0; padding: 0 0 6vh; position: sticky; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.section:has(.stage--bottom) { display: flex; flex-direction: column; justify-content: flex-end; }
+.title { font-weight: 820; font-stretch: 125%; font-size: clamp(2.8rem, 7vw, 6rem); line-height: .9; letter-spacing: -.035em;
+  text-shadow: 0 0 30px #fff, 0 0 12px #fff, 0 0 3px #fff; }
+.lede { margin: 14px 0 22px; max-width: 24em; font-size: clamp(1.05rem, 1.6vw, 1.25rem); line-height: 1.45; font-weight: 500;
+  text-shadow: 0 0 18px #fff, 0 0 8px #fff, 0 0 2px #fff; }
 
-/* les grands titres : Archivo large et dense, c'est la signature du site */
-.title { font-weight: 820; font-stretch: 125%; font-size: clamp(2.6rem, 6.2vw, 5.4rem); line-height: .92; letter-spacing: -.035em; margin-bottom: 28px; }
-.intro-text { font-size: clamp(1.15rem, 1.8vw, 1.35rem); line-height: 1.45; max-width: 26em; margin-bottom: 30px; }
+/* étiquette : un point sur l'objet, un trait, et le texte au bout */
+.tag { position: fixed; left: 0; top: 0; z-index: 2; opacity: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; }
+.tag::before { content: ""; position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--orange); box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(14,42,32,.25); }
+.tag::after { content: ""; position: absolute; left: 0; top: 0; width: 70px; height: 1.5px; background: var(--ink);
+  transform-origin: 0 0; transform: rotate(-38deg); }
+.tag > p, .tag > img { position: absolute; left: 58px; }
+.tag > img { max-width: none; top: -162px; width: 150px; height: 92px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 3px #fff; }
+.tag > p { top: -60px; width: max-content; max-width: min(260px, 52vw); font-size: .92rem; line-height: 1.35; color: var(--gris);
+  text-shadow: 0 0 14px #fff, 0 0 6px #fff, 0 0 2px #fff; }
+.tag > p strong { display: block; color: var(--ink); font-weight: 760; font-stretch: 118%; font-size: 1.15rem; }
+.tag--left::after { transform: rotate(-142deg); }
+.tag--left > p, .tag--left > img { left: auto; right: 58px; text-align: right; }
 
-/* fiche technique : des lignes fines, comme le marquage d'un court */
-.spec { margin: 0; border-top: 1.5px solid var(--ink); }
-.spec > div { display: grid; grid-template-columns: 11em 1fr; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--ligne); }
-.spec dt { color: var(--gris); font-size: .95rem; }
-.spec dd { margin: 0; font-weight: 600; }
-.spec a { text-decoration: none; }
-.spec a:hover { text-decoration: underline; text-decoration-color: var(--orange); text-underline-offset: 4px; }
+/* agenda et contact : le texte est sur le tableau d'affichage ; ici, seulement pour Google et les lecteurs d'écran */
+.has-3d .board-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.board-text { margin: 0; padding: 0; list-style: none; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.bureau { color: var(--gris); font-size: .92rem; text-shadow: 0 0 14px #fff, 0 0 6px #fff; }
 
-/* photos : bord net, légende dessous */
-.photos { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 10px; margin-top: 30px; }
-.photos figure { margin: 0; }
-.photos img { width: 100%; height: clamp(150px, 22vh, 220px); object-fit: cover; border-radius: 2px; }
-.photos figcaption { margin-top: 8px; font-size: .85rem; color: var(--gris); }
-
-/* jouer : trois colonnes séparées par des filets verticaux */
-.offers { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--ligne); }
-.offers article { padding: 26px 28px 30px; }
-.offers article + article { border-left: 1px solid var(--ligne); }
-.offers article:first-child { padding-left: 0; }
-.offers h3 { font-weight: 760; font-stretch: 118%; font-size: 1.35rem; line-height: 1.15; margin-bottom: 10px; }
-.offers p { color: var(--gris); }
-.offers .soon { margin-top: 18px; font-size: .88rem; font-weight: 600; color: var(--orange); }
-.join { margin-top: 26px; display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.join p { max-width: 34em; }
-
-/* agenda : un tableau d'horaires, le mois en orange */
-.dates { list-style: none; margin: 0 0 22px; padding: 0; border-top: 1.5px solid var(--ink); }
-.dates li { display: grid; grid-template-columns: 8.5em 1fr; column-gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--ligne); }
-.when { grid-row: span 2; font-weight: 700; font-stretch: 112%; color: var(--orange); }
-.what { font-weight: 760; font-stretch: 116%; font-size: 1.2rem; line-height: 1.2; }
-.where { color: var(--gris); font-size: .95rem; }
-.note { color: var(--gris); font-size: .95rem; }
-.note a { color: var(--vert); font-weight: 600; text-underline-offset: 4px; }
-
-/* contact : le numéro est le titre */
-.contact .phone { display: inline-block; margin: -6px 0 28px; color: var(--orange); text-decoration: none;
-  font-weight: 800; font-stretch: 125%; font-size: clamp(2rem, 5vw, 3.8rem); letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
-.contact .phone:hover { color: var(--ink); }
-.contact .spec { max-width: 760px; }
-.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
-
-@media (max-width: 900px) {
-  .section { min-height: 105vh; padding: 14vh 0; }
-  .section--left::before { background: linear-gradient(rgba(255,255,255,0) 4%, rgba(255,255,255,.93) 20%, rgba(255,255,255,.93) 80%, rgba(255,255,255,0) 96%); }
-  .offers { grid-template-columns: 1fr; }
-  .offers article { padding: 22px 0; }
-  .offers article + article { border-left: 0; border-top: 1px solid var(--ligne); }
-  .spec > div { grid-template-columns: 1fr; gap: 2px; }
-  .photos { grid-template-columns: 1fr 1fr; }
-  .photos figure:first-child { grid-column: 1 / -1; }
-  .dates li { grid-template-columns: 7em 1fr; }
+@media (max-width: 700px) {
+  .stage { top: 76px; width: calc(100% - 36px); padding-top: 4vh; }
+  .tag > img { width: 112px; height: 70px; top: -138px; }
+  .tag > p { max-width: 46vw; font-size: .85rem; }
+  .tag > p strong { font-size: 1rem; }
+  .tag::after { width: 52px; }
+  .tag > p, .tag > img { left: 42px; }
+  .tag--left > p, .tag--left > img { right: 42px; left: auto; }
 }
+
+/* sans 3D (vieux appareil) : les étiquettes redeviennent une simple liste */
+.no-3d .tag { position: static; opacity: 1; visibility: visible; transform: none !important; width: min(1240px, 100% - 48px); margin: 0 auto 24px; display: flex; gap: 16px; align-items: center; }
+.no-3d .tag::before, .no-3d .tag::after { display: none; }
+.no-3d .tag > p, .no-3d .tag > img { position: static; }
 
 /* ---------- Pied de page ---------- */
 .footer { padding: 70px 0 30px; background: linear-gradient(rgba(255,255,255,0), #fff 40%); }

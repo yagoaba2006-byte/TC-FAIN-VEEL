@@ -98,76 +98,68 @@
   </section>
 
   <!-- ============ LE CLUB ============ -->
-  <section class="section section--left" id="club">
-    <div class="wrap">
-      <div class="block">
-        <h2 class="title">Le club</h2>
-        <p class="intro-text">Un club de village où l'on joue toute l'année, en loisir ou en compétition, dès 4&nbsp;ans.</p>
-        <dl class="spec">
-          <div><dt>Courts couverts</dt><dd>2, en résine</dd></div>
-          <div><dt>Courts extérieurs</dt><dd>2, en terre artificielle, éclairés</dd></div>
-          <div><dt>Ouvert</dt><dd>Toute l'année</dd></div>
-        </dl>
-        <div class="photos">
-          <figure><img src="assets/img/courts-exterieurs-800.webp" alt="Les terrains extérieurs en terre artificielle, avec leurs éclairages" width="800" height="600" loading="lazy"><figcaption>Les courts extérieurs</figcaption></figure>
-          <figure><img src="assets/img/salle-couverte-800.webp" alt="La salle couverte et ses deux terrains en résine" width="800" height="1067" loading="lazy"><figcaption>La salle couverte</figcaption></figure>
-          <figure><img src="assets/img/club-house-800.webp" alt="Le club-house lumineux et son bar en bois" width="800" height="1067" loading="lazy"><figcaption>Le club-house</figcaption></figure>
-        </div>
-      </div>
+  <!-- Les étiquettes (.tag) sont reliées par un trait à un point de la scène 3D (data-anchor). -->
+  <section class="section" id="club">
+    <div class="stage">
+      <h2 class="title">Le club</h2>
+      <p class="lede">Un club de village où l'on joue toute l'année, dès 4&nbsp;ans.</p>
+    </div>
+    <div class="tag" data-anchor="courts-ext">
+      <img src="assets/img/courts-exterieurs-800.webp" alt="Les terrains extérieurs en terre artificielle, avec leurs éclairages" width="800" height="600">
+      <p><strong>2 courts extérieurs</strong>Terre artificielle, éclairés le soir</p>
+    </div>
+    <div class="tag" data-anchor="salle">
+      <img src="assets/img/salle-couverte-800.webp" alt="La salle couverte et ses deux terrains en résine" width="800" height="1067">
+      <p><strong>2 courts couverts</strong>En résine, pour jouer tout l'hiver</p>
+    </div>
+    <div class="tag" data-anchor="club-house">
+      <img src="assets/img/club-house-800.webp" alt="Le club-house lumineux et son bar en bois" width="800" height="1067">
+      <p><strong>Le club-house</strong>Lumineux, avec son bar en bois</p>
     </div>
   </section>
 
   <!-- ============ JOUER ============ -->
-  <section class="section section--center" id="jouer">
-    <div class="wrap">
-      <div class="block block--wide">
-        <h2 class="title">Jouer au club</h2>
-        <div class="offers">
-          <article><h3>École de tennis</h3><p>Dès 4&nbsp;ans, on apprend en jouant.</p><p class="soon">Horaires bientôt en ligne</p></article>
-          <article><h3>Loisir et compétition</h3><p>En salle l'hiver, dehors aux beaux jours.</p><p class="soon">Créneaux bientôt en ligne</p></article>
-          <article><h3>Pickleball</h3><p>Facile à prendre en main, à tout âge.</p><p class="soon">Créneaux bientôt en ligne</p></article>
-        </div>
-        <div class="join" id="inscription">
-          <p>Les inscriptions ouvrent bientôt. En attendant, appelez-nous pour venir essayer.</p>
-          <a class="btn" href="#contact">Nous contacter</a>
-        </div>
-      </div>
+  <section class="section" id="jouer">
+    <div class="stage">
+      <h2 class="title">Jouer</h2>
+      <p class="lede">Les inscriptions ouvrent bientôt. En attendant, appelez-nous pour venir essayer.</p>
+      <a class="btn" href="#contact">Nous contacter</a>
     </div>
+    <div class="tag" data-anchor="joueur-proche"><p><strong>École de tennis</strong>Dès 4&nbsp;ans, horaires bientôt en ligne</p></div>
+    <div class="tag" data-anchor="joueur-fond"><p><strong>Loisir et compétition</strong>Équipes hommes et dames en championnat</p></div>
+    <div class="tag" data-anchor="filet"><p><strong>Pickleball</strong>Facile à prendre en main, à tout âge</p></div>
   </section>
 
   <!-- ============ AGENDA ============ -->
-  <section class="section section--left" id="agenda">
-    <div class="wrap">
-      <div class="block">
-        <h2 class="title">Agenda</h2>
-        <ul class="dates">
-          <li><span class="when">Novembre</span><span class="what">Tournoi indoor</span><span class="where">Courts couverts</span></li>
-          <li><span class="when">Août</span><span class="what">Tournoi outdoor</span><span class="where">Courts extérieurs</span></li>
-          <li><span class="when">Date à venir</span><span class="what">Portes ouvertes</span><span class="where">Venez taper des balles</span></li>
-          <li><span class="when">Date à venir</span><span class="what">Journée du sport</span><span class="where">Avec la mairie</span></li>
-        </ul>
-        <p class="note">Le club engage des équipes hommes et dames en championnat. <a href="https://tenup.fft.fr/club/55550422" target="_blank" rel="noopener">Voir les rencontres et tournois sur Ten'Up</a></p>
-      </div>
+  <!-- Le contenu s'affiche sur le tableau d'affichage 3D ; la liste reste dans la page pour Google et les lecteurs d'écran. -->
+  <section class="section" id="agenda">
+    <div class="stage stage--bottom">
+      <h2 class="title">Agenda</h2>
+      <ul class="board-text">
+        <li>Novembre : tournoi indoor, sur les courts couverts</li>
+        <li>Août : tournoi outdoor, sur les courts extérieurs</li>
+        <li>Date à venir : portes ouvertes</li>
+        <li>Date à venir : journée du sport, avec la mairie</li>
+      </ul>
+      <a class="btn btn--line" href="https://tenup.fft.fr/club/55550422" target="_blank" rel="noopener">Tournois et rencontres sur Ten'Up</a>
     </div>
   </section>
 
   <!-- ============ CONTACT ============ -->
-  <section class="section section--center" id="contact">
-    <div class="wrap">
-      <div class="block block--wide contact">
-        <h2 class="title">Contact</h2>
-        <a class="phone" href="tel:+33678594781">06 78 59 47 81</a>
-        <dl class="spec">
-          <div><dt>E-mail</dt><dd><a href="mailto:contact.tcfv@gmail.com">contact.tcfv@gmail.com</a></dd></div>
-          <div><dt>Adresse</dt><dd>27 rue du Stade, 55000 Fains-Véel</dd></div>
-          <div><dt>Présidente</dt><dd>Annette Marsat</dd></div>
-          <div><dt>Co-présidents</dt><dd>Jean-Philippe Rousse et Alain Schneider</dd></div>
-        </dl>
-        <div class="actions">
-          <a class="btn" href="tel:+33678594781">Appeler</a>
-          <a class="btn btn--line" href="https://www.google.com/maps/dir/?api=1&amp;destination=27+rue+du+Stade+55000+Fains-V%C3%A9el" target="_blank" rel="noopener">Itinéraire</a>
-        </div>
+  <section class="section" id="contact">
+    <div class="stage stage--bottom">
+      <h2 class="title">Contact</h2>
+      <dl class="board-text">
+        <dt>Téléphone</dt><dd><a href="tel:+33678594781">06 78 59 47 81</a></dd>
+        <dt>E-mail</dt><dd><a href="mailto:contact.tcfv@gmail.com">contact.tcfv@gmail.com</a></dd>
+        <dt>Adresse</dt><dd>27 rue du Stade, 55000 Fains-Véel</dd>
+      </dl>
+      <div class="actions">
+        <a class="btn" href="tel:+33678594781">Appeler</a>
+        <a class="btn btn--line" href="mailto:contact.tcfv@gmail.com">Écrire</a>
+        <a class="btn btn--line" href="https://www.google.com/maps/dir/?api=1&amp;destination=27+rue+du+Stade+55000+Fains-V%C3%A9el" target="_blank" rel="noopener">Itinéraire</a>
       </div>
+      <p class="bureau">Présidente Annette Marsat. Co-présidents Jean-Philippe Rousse et Alain Schneider.</p>
     </div>
   </section>
 </main>

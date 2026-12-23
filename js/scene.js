@@ -222,6 +222,76 @@ const chair = umpireChair();
 chair.position.set(W / 2 + 0.92 + 1.1, 0.092, 0);   // derrière le poteau, côté droit du court
 court.add(chair);
 
+/* ---------- Le tableau d'affichage du stade ----------
+   Il se dresse derrière le fond du court. Son écran affiche l'agenda puis le contact,
+   ligne par ligne, comme un vrai tableau de stade. */
+const BW = 8, BH = 3.6;
+const boardCanvas = document.createElement('canvas'); boardCanvas.width = 2048; boardCanvas.height = Math.round(2048 * BH / BW);
+const boardTex = new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace = THREE.SRGBColorSpace; boardTex.anisotropy = 8;
+const board = new THREE.Group();
+{
+  const metal = new THREE.MeshStandardMaterial({ color: '#16241e', roughness: 0.5, metalness: 0.4 });
+  [-1, 1].forEach(sx => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.3, 0.22), metal); post.position.set(sx * 3.1, 1.15, 0); post.castShadow = true; board.add(post); });
+  const frameBox = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.3, BH + 0.3, 0.32), metal); frameBox.position.y = 2.2 + BH / 2; frameBox.castShadow = true; board.add(frameBox);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: boardTex, toneMapped: false }));
+  screen.position.set(0, 2.2 + BH / 2, 0.17); board.add(screen);
+}
+// sur le côté du court, tourné vers le centre
+board.position.set(-12, 0.092, -9.5); board.rotation.y = Math.atan2(12, 9.5);
+scene.add(board);
+
+const BOARD = {
+  accueil: { title: 'TC FAINS-VÉEL', rows: [['', 'Tennis et pickleball'], ['', 'Toute l\u2019année']] },
+  club: { title: 'TC FAINS-VÉEL', rows: [['', 'Tennis et pickleball'], ['', 'Toute l\u2019année']] },
+  jouer: { title: 'TC FAINS-VÉEL', rows: [['', 'Tennis et pickleball'], ['', 'Toute l\u2019année']] },
+  agenda: { title: 'AGENDA', rows: [['Nov.', 'Tournoi indoor'], ['Août', 'Tournoi outdoor'], ['À venir', 'Portes ouvertes'], ['À venir', 'Journée du sport']] },
+  contact: { title: 'CONTACT', big: '06 78 59 47 81', rows: [['', 'contact.tcfv@gmail.com'], ['', '27 rue du Stade, Fains-Véel']] }
+};
+let boardMode = null, boardT0 = 0, boardDone = false;
+const FONT = '"Archivo", system-ui, sans-serif';
+function drawBoard(mode, k) {
+  const c = boardCanvas.getContext('2d'), W = c.canvas.width, H = c.canvas.height, d = BOARD[mode] || BOARD.accueil;
+  const f = window.innerWidth < window.innerHeight ? 1.3 : 1;     // sur téléphone, plus gros caractères
+  c.fillStyle = '#0a1f17'; c.fillRect(0, 0, W, H);
+  // trame de points, comme un écran à LED
+  c.fillStyle = 'rgba(255,255,255,0.035)';
+  for (let y = 6; y < H; y += 12) for (let x = 6; x < W; x += 12) c.fillRect(x, y, 4, 4);
+  const pad = 80;
+  c.textBaseline = 'alphabetic';
+  c.globalAlpha = Math.min(1, k * 3);
+  c.fillStyle = '#ffffff'; c.font = `800 ${Math.round(92 * f)}px ${FONT}`;
+  c.fillText(d.title, pad, 70 + 90 * f);
+  c.fillStyle = '#d2602a'; c.fillRect(pad, 95 + 95 * f, 120, 10);
+  let y = 150 + 170 * f;
+  if (d.big) {
+    c.globalAlpha = clamp(k * 3 - 0.4, 0, 1);
+    c.fillStyle = '#ff8a4c'; c.font = `800 ${Math.round(150 * f)}px ${FONT}`; c.fillText(d.big, pad, y + 30 * f); y += 175 * f;
+  }
+  const n = d.rows.length;
+  d.rows.forEach((r, i) => {
+    const a = clamp(k * (n + 2) - i - 0.6, 0, 1);    // les lignes s'allument l'une après l'autre
+    if (a <= 0) return;
+    c.globalAlpha = a;
+    if (r[0]) { c.fillStyle = '#ff8a4c'; c.font = `700 ${Math.round(68 * f)}px ${FONT}`; c.fillText(r[0].toUpperCase(), pad, y); }
+    c.fillStyle = '#ffffff'; c.font = `700 ${Math.round((d.big ? 70 : 78) * f)}px ${FONT}`;
+    c.fillText(r[1], r[0] ? pad + 340 * f : pad, y);
+    c.globalAlpha = a * 0.18; c.fillStyle = '#ffffff'; c.fillRect(pad, y + 26 * f, W - pad * 2, 3);
+    y += (d.big ? 112 : 128) * f;
+  });
+  c.globalAlpha = 1;
+  boardTex.needsUpdate = true;
+}
+function updateBoard(mode, t) {
+  if (mode !== boardMode) { boardMode = mode; boardT0 = t; boardDone = false; }
+  if (boardDone) return false;
+  const k = clamp((t - boardT0) / 0.9, 0, 1);
+  drawBoard(mode, k);
+  if (k >= 1) boardDone = true;
+  return true;
+}
+// la police doit être chargée avant d'écrire sur le tableau
+if (document.fonts && document.fonts.load) document.fonts.load(`800 96px ${FONT}`).then(() => { boardDone = false; boardT0 = -10; });
+
 /* ---------- La balle : feutre jaune et sa couture ---------- */
 function seamTexture() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
@@ -252,11 +322,11 @@ const UP = new THREE.Vector3(0, 1, 0);
    wide : écran large (ordinateur), tall : écran vertical (téléphone).
    shift : décale la scène sur le côté pour laisser la place aux textes. */
 const views = {
-  accueil: { pos: V(-8, 3, 21),     look: V(1, 2.6, 4),  tall: [V(1.5, 4.2, 22), V(0, 3.4, 2)],  shift: 0 },
-  club:    { pos: V(-15, 8, 14),    look: V(0, 0, 0),    tall: [V(-15, 12, 19), V(0, 0, 0)],    shift: 0.55 },
-  jouer:   { pos: V(11, 4.5, -17),  look: V(0, 0.8, 0),  tall: [V(10, 7, -21), V(0, 0.8, 0)],   shift: 0 },
-  agenda:  { pos: V(13, 2.6, 7),    look: V(5, 1.4, 0),  tall: [V(14, 4, 10), V(5, 1.4, 0)],    shift: 0.5 },
-  contact: { pos: V(0, 4, 22),      look: V(0, 0.9, 0),  tall: [V(0, 6, 27), V(0, 0.6, 0)],     shift: 0 }
+  accueil: { pos: V(-8, 3, 21),     look: V(1, 2.6, 4),    tall: [V(1.5, 4.2, 22), V(0, 3.4, 2)],    shift: 0 },
+  club:    { pos: V(-17, 12, 17),   look: V(1, -1.5, 0),   tall: [V(-12, 21, 21), V(1, 3, -1)],    shift: 0 },
+  jouer:   { pos: V(7, 7, 22),      look: V(-1.5, 0.6, -1),  tall: [V(-1, 10, 29), V(0.5, 3.6, 0)],      shift: 0 },
+  agenda:  { pos: V(-0.63, 1.8, -0.5), look: V(-12, 3.8, -9.5), tall: [V(4.46, 1.9, 3.53), V(-12, 3.2, -9.5)], shift: 0 },
+  contact: { pos: V(0.48, 1.8, -3.16), look: V(-12, 3.8, -9.5), tall: [V(5.04, 1.9, 1.9), V(-12, 3.2, -9.5)], shift: 0 }
 };
 const order = Object.keys(views).map(id => ({ id, el: document.getElementById(id) })).filter(v => v.el);
 // la caméra glisse sur une courbe qui passe par tous les points de vue (pas de virages secs)
@@ -342,6 +412,46 @@ function sectionProgress() {
   return mid < secTops[0] ? -0.5 : order.length - 0.5;
 }
 
+
+/* ---------- Étiquettes reliées aux objets de la scène ----------
+   Chaque étiquette du HTML (data-anchor) suit un point de la 3D : un court, un joueur, le filet.
+   Elle n'apparaît que quand sa section est à l'écran. */
+const tagEls = [...document.querySelectorAll('.tag[data-anchor]')].map(el => ({ el, anchor: el.dataset.anchor, section: el.closest('section') ? el.closest('section').id : '' }));
+const ANCHORS = {
+  'courts-ext': () => V(-3.2, 0.1, 6.5),
+  'salle': () => V(3.4, 0.1, -7),
+  'club-house': () => (window.innerWidth < window.innerHeight ? V(2.6, 0.1, 10.5) : V(6.6, 0.1, 9)),
+  'filet': () => V(-3.6, 1.05, 0),
+  'joueur-proche': () => players ? players.near.b.Head.getWorldPosition(new THREE.Vector3()).add(V(0, 0.35, 0)) : null,
+  'joueur-fond': () => players ? players.far.b.Head.getWorldPosition(new THREE.Vector3()).add(V(0, 0.35, 0)) : null
+};
+const _p = new THREE.Vector3();
+function placeTags() {
+  const w = window.innerWidth, h = window.innerHeight;
+  for (const t of tagEls) {
+    const idx = order.findIndex(o => o.id === t.section);
+    const vis = idx < 0 ? 0 : clamp(1 - Math.abs(ps - idx) * 2.2, 0, 1);
+    const fn = ANCHORS[t.anchor], pos = vis > 0 && fn ? fn() : null;
+    if (!pos) { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; continue; }
+    _p.copy(pos).project(camera);
+    if (_p.z > 1 || _p.z < -1) { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; continue; }
+    const x = (_p.x * 0.5 + 0.5) * w, y = (-_p.y * 0.5 + 0.5) * h;
+    if (x < 4 || x > w - 4 || y < 70 || y > h - 8) { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; continue; }   // point hors de l'écran
+    // le texte part du côté où il a la place
+    const lw = t.w || (t.w = Math.max(t.el.querySelector('p') ? t.el.querySelector('p').offsetWidth : 200, t.el.querySelector('img') ? t.el.querySelector('img').offsetWidth : 0) + 66);
+    let left = x > w * 0.6;
+    if (!left && x + lw > w - 6) left = true;
+    if (left && x - lw < 6) left = x + lw <= w - 6 ? false : x > w / 2;
+    t.el.classList.toggle('tag--left', left);
+    // si la place manque des deux côtés, le texte se resserre pour rester dans l'écran
+    const avail = (left ? x : w - x) - (w < 700 ? 50 : 66);
+    const pEl = t.el.querySelector('p'); if (pEl) pEl.style.maxWidth = Math.max(110, Math.min(w < 700 ? 0.46 * w : 260, avail)) + 'px';
+    t.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    t.el.style.opacity = vis.toFixed(3);
+    t.el.style.visibility = vis > 0.02 ? 'visible' : 'hidden';
+  }
+}
+
 let idleFrames = 0, perfSum = 0, perfN = 0, lastAdjust = 0;
 const capturing = /[?&]capture=1/.test(location.search);
 // mesure de la fluidité : si les images mettent trop de temps, on baisse la netteté (et on la remonte si ça va)
@@ -413,16 +523,26 @@ function frame(time) {
   const wasFirst = first;
   first = false;
 
+  // le tableau d'affichage sort du sol quand on arrive à l'agenda (et y retourne quand on remonte)
+  const iAg = order.findIndex(o => o.id === 'agenda');
+  const rise = iAg < 0 ? 1 : smooth(clamp((ps - (iAg - 0.9)) / 0.8, 0, 1));
+  board.position.y = 0.092 - (1 - rise) * 7.6;
+  board.visible = rise > 0.002;
+  // le tableau d'affichage suit la section la plus proche
+  const boardAnim = updateBoard(order[clamp(Math.round(ps), 0, n)].id, t);
+  camera.updateMatrixWorld();
+  placeTags();
+
   // rien ne bouge (pas de défilement ni de souris) : on ne redessine pas, la page reste légère
   const still = Math.abs(p - ps) < 2e-4 && Math.abs(mouseX - mx) < 1e-3 && Math.abs(mouseY - my) < 1e-3 && Math.abs(sh - curShift) < 1e-3;
-  idleFrames = still ? idleFrames + 1 : 0;
+  idleFrames = still && !boardAnim ? idleFrames + 1 : 0;
   if (!wasFirst && !capturing && idleFrames > 3) return;
   adaptQuality(dt, t);
   renderer.render(scene, camera);
 }
 
 function resize() {
-  idleFrames = 0;
+  idleFrames = 0; tagEls.forEach(t => { t.w = 0; }); boardDone = false; boardT0 = -10;
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
