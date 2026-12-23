@@ -166,3 +166,16 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
 })();
 
 document.getElementById('year').textContent = new Date().getFullYear();
+
+/* ---------- Menu : la section où l'on se trouve est soulignée ---------- */
+(function () {
+  var links = [].slice.call(document.querySelectorAll('.menu a[href^="#"]'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      links.forEach(function (a) { a.classList.toggle('is-active', a.getAttribute('href') === '#' + e.target.id); });
+    });
+  }, { rootMargin: '-45% 0px -45% 0px' });
+  links.forEach(function (a) { var t = document.querySelector(a.getAttribute('href')); if (t) io.observe(t); });
+})();

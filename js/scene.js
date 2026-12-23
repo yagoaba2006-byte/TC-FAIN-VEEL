@@ -33,7 +33,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;   // ombres filtrées (douces avec
 const WHITE = new THREE.Color('#ffffff');
 const scene = new THREE.Scene();
 scene.background = WHITE;
-scene.fog = new THREE.Fog('#ffffff', 30, 95);
+scene.fog = new THREE.Fog('#ffffff', 22, 80);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
@@ -42,7 +42,7 @@ const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
 
 /* ---------- Lumières : une lumière principale qui tourne, et une douce ---------- */
 scene.add(new THREE.HemisphereLight('#ffffff', '#dedcd6', 0.8));
-const sun = new THREE.DirectionalLight('#fffaf2', 3.9);
+const sun = new THREE.DirectionalLight('#ffffff', 3.9);
 sun.castShadow = true;
 sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
@@ -53,7 +53,7 @@ scene.add(sun, sun.target);
 
 /* ---------- Matières ---------- */
 const matte = (c = '#f4f4f2') => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0 });
-const floorMat = matte('#f6f6f4');
+const floorMat = matte('#f9f9f8');
 const slabMat = matte('#ebebe8');
 const clayMat = matte('#d96b29');   // terre battue, orange du logo
 const lineMat = matte('#ffffff');
@@ -249,6 +249,7 @@ const BOARD = {
 };
 let boardMode = null, boardT0 = 0, boardDone = false;
 const FONT = '"Archivo", system-ui, sans-serif';
+const boardLogo = new Image(); boardLogo.onload = () => { boardDone = false; boardT0 = -10; }; boardLogo.src = 'assets/logo/embleme.png';
 function drawBoard(mode, k) {
   const c = boardCanvas.getContext('2d'), W = c.canvas.width, H = c.canvas.height, d = BOARD[mode] || BOARD.accueil;
   const f = window.innerWidth < window.innerHeight ? 1.3 : 1;     // sur téléphone, plus gros caractères
@@ -262,6 +263,10 @@ function drawBoard(mode, k) {
   c.fillStyle = '#ffffff'; c.font = `800 ${Math.round(92 * f)}px ${FONT}`;
   c.fillText(d.title, pad, 70 + 90 * f);
   c.fillStyle = '#d2602a'; c.fillRect(pad, 95 + 95 * f, 120, 10);
+  // l'emblème du club en haut à droite, et le nom du club
+  if (boardLogo.complete && boardLogo.naturalWidth) { const lh = 150 * f, lw2 = lh * boardLogo.naturalWidth / boardLogo.naturalHeight; c.drawImage(boardLogo, W - pad - lw2, 46, lw2, lh); }
+  c.fillStyle = 'rgba(255,255,255,0.55)'; c.font = `700 ${Math.round(40 * f)}px ${FONT}`; c.textAlign = 'right';
+  c.fillText('TC FAINS-VÉEL', W - pad - (boardLogo.naturalWidth ? 150 * f * boardLogo.naturalWidth / boardLogo.naturalHeight + 24 : 0), 70 + 90 * f); c.textAlign = 'left';
   let y = 150 + 170 * f;
   if (d.big) {
     c.globalAlpha = clamp(k * 3 - 0.4, 0, 1);
@@ -322,11 +327,11 @@ const UP = new THREE.Vector3(0, 1, 0);
    wide : écran large (ordinateur), tall : écran vertical (téléphone).
    shift : décale la scène sur le côté pour laisser la place aux textes. */
 const views = {
-  accueil: { pos: V(-8, 3, 21),     look: V(1, 2.6, 4),    tall: [V(1.5, 4.2, 22), V(0, 3.4, 2)],    shift: 0 },
-  club:    { pos: V(-17, 12, 17),   look: V(1, -1.5, 0),   tall: [V(-12, 21, 21), V(1, 3, -1)],    shift: 0 },
+  accueil: { pos: V(-8, 3, 21),     look: V(1, 3.3, 4),    tall: [V(1.5, 4.2, 22), V(0, 3.4, 2)],    shift: 0 },
+  club:    { pos: V(-17, 12, 17),   look: V(1, -1.5, 0),   tall: [V(-12, 21, 21), V(1, 6.5, -1)],    shift: 0 },
   jouer:   { pos: V(7, 7, 22),      look: V(-1.5, 0.6, -1),  tall: [V(-1, 10, 29), V(0.5, 3.6, 0)],      shift: 0 },
-  agenda:  { pos: V(-0.63, 1.8, -0.5), look: V(-12, 3.8, -9.5), tall: [V(4.46, 1.9, 3.53), V(-12, 3.2, -9.5)], shift: 0 },
-  contact: { pos: V(0.48, 1.8, -3.16), look: V(-12, 3.8, -9.5), tall: [V(5.04, 1.9, 1.9), V(-12, 3.2, -9.5)], shift: 0 }
+  agenda:  { pos: V(-0.24, 1.8, -0.19), look: V(-13.86, 3.6, -7.15), tall: [V(4.86, 1.9, 3.85), V(-12.0, 3.1, -9.5)], shift: 0 },
+  contact: { pos: V(0.13, 1.8, -1.56), look: V(-13.64, 3.6, -6.99), tall: [V(5.1, 1.9, 2.7), V(-12.0, 3.1, -9.5)], shift: 0 }
 };
 const order = Object.keys(views).map(id => ({ id, el: document.getElementById(id) })).filter(v => v.el);
 // la caméra glisse sur une courbe qui passe par tous les points de vue (pas de virages secs)
@@ -418,34 +423,52 @@ function sectionProgress() {
    Elle n'apparaît que quand sa section est à l'écran. */
 const tagEls = [...document.querySelectorAll('.tag[data-anchor]')].map(el => ({ el, anchor: el.dataset.anchor, section: el.closest('section') ? el.closest('section').id : '' }));
 const ANCHORS = {
-  'courts-ext': () => V(-3.2, 0.1, 6.5),
-  'salle': () => V(3.4, 0.1, -7),
-  'club-house': () => (window.innerWidth < window.innerHeight ? V(2.6, 0.1, 10.5) : V(6.6, 0.1, 9)),
+  'courts-ext': () => (window.innerWidth < window.innerHeight ? V(-1.2, 0.1, 4.5) : V(-3.6, 0.1, 8.6)),
+  'salle': () => V(3.2, 0.1, -9.5),
+  'club-house': () => (window.innerWidth < window.innerHeight ? V(2.6, 0.1, 10.5) : V(6.4, 0.1, 5.5)),
   'filet': () => V(-3.6, 1.05, 0),
   'joueur-proche': () => players ? players.near.b.Head.getWorldPosition(new THREE.Vector3()).add(V(0, 0.35, 0)) : null,
   'joueur-fond': () => players ? players.far.b.Head.getWorldPosition(new THREE.Vector3()).add(V(0, 0.35, 0)) : null
 };
 const _p = new THREE.Vector3();
 function placeTags() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = window.innerWidth, h = window.innerHeight, mob = w < 700;
+  const ox = mob ? 40 : 55, oy = mob ? 31 : 43, top = mob ? 70 : 80;
+  const placed = [];
+  // le titre et le texte de la section à l'écran : les étiquettes ne doivent pas les recouvrir
+  const cur = order[clamp(Math.round(ps), 0, order.length - 1)];
+  const stg = cur && cur.el.querySelector('.stage');
+  if (stg) for (const c of stg.children) { const r = c.getBoundingClientRect(); if (r.width) placed.push({ x0: r.left - 8, y0: r.top - 8, x1: r.right + 8, y1: r.bottom + 8 }); }
+  const hide = t => { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; };
   for (const t of tagEls) {
     const idx = order.findIndex(o => o.id === t.section);
     const vis = idx < 0 ? 0 : clamp(1 - Math.abs(ps - idx) * 2.2, 0, 1);
     const fn = ANCHORS[t.anchor], pos = vis > 0 && fn ? fn() : null;
-    if (!pos) { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; continue; }
+    if (!pos) { hide(t); continue; }
     _p.copy(pos).project(camera);
-    if (_p.z > 1 || _p.z < -1) { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; continue; }
+    if (_p.z > 1 || _p.z < -1) { hide(t); continue; }
     const x = (_p.x * 0.5 + 0.5) * w, y = (-_p.y * 0.5 + 0.5) * h;
-    if (x < 4 || x > w - 4 || y < 70 || y > h - 8) { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; continue; }   // point hors de l'écran
-    // le texte part du côté où il a la place
-    const lw = t.w || (t.w = Math.max(t.el.querySelector('p') ? t.el.querySelector('p').offsetWidth : 200, t.el.querySelector('img') ? t.el.querySelector('img').offsetWidth : 0) + 66);
-    let left = x > w * 0.6;
-    if (!left && x + lw > w - 6) left = true;
-    if (left && x - lw < 6) left = x + lw <= w - 6 ? false : x > w / 2;
-    t.el.classList.toggle('tag--left', left);
-    // si la place manque des deux côtés, le texte se resserre pour rester dans l'écran
-    const avail = (left ? x : w - x) - (w < 700 ? 50 : 66);
-    const pEl = t.el.querySelector('p'); if (pEl) pEl.style.maxWidth = Math.max(110, Math.min(w < 700 ? 0.46 * w : 260, avail)) + 'px';
+    if (x < 4 || x > w - 4 || y < top || y > h - 8) { hide(t); continue; }   // point hors de l'écran
+    const card = t.el.querySelector('.tag__card');
+    if (!t.cw) { t.cw = card ? card.offsetWidth : 220; t.ch = card ? card.offsetHeight : 60; }
+    const cw = t.cw, ch = t.ch;
+    // on essaie les quatre positions de la plaque, en commençant par la plus naturelle,
+    // et on garde la première qui reste dans l'écran sans chevaucher une autre étiquette
+    const prefLeft = x > w * 0.6, prefDown = y < h * 0.4;
+    const tries = [[prefLeft, prefDown], [prefLeft, !prefDown], [!prefLeft, prefDown], [!prefLeft, !prefDown]];
+    let best = null;
+    for (const [L, D] of tries) {
+      const rx = L ? x - ox - cw : x + ox, ry = D ? y + oy : y - oy - ch;
+      const r = { x0: rx - 6, y0: ry - 6, x1: rx + cw + 6, y1: ry + ch + 6 };
+      const inside = r.x0 >= 0 && r.x1 <= w && r.y0 >= top - 10 && r.y1 <= h;
+      const free = placed.every(q => r.x1 < q.x0 || r.x0 > q.x1 || r.y1 < q.y0 || r.y0 > q.y1);
+      if (inside && free) { best = { L, D, r }; break; }
+      if (!best && inside) best = { L, D, r, fallback: true };
+    }
+    if (!best) { const rx = prefLeft ? x - ox - cw : x + ox, ry = prefDown ? y + oy : y - oy - ch; best = { L: prefLeft, D: prefDown, r: { x0: rx, y0: ry, x1: rx + cw, y1: ry + ch } }; }
+    placed.push(best.r);
+    t.el.classList.toggle('tag--left', best.L);
+    t.el.classList.toggle('tag--down', best.D);
     t.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     t.el.style.opacity = vis.toFixed(3);
     t.el.style.visibility = vis > 0.02 ? 'visible' : 'hidden';
@@ -500,7 +523,7 @@ function frame(time) {
 
   // la balle d'abord (les joueurs la suivent du regard)
   if (players) {
-    ball.visible = true;
+    ball.visible = ps < 2.55;   // devant le tableau d'affichage, la balle laisse la place
     _prev.copy(ball.position);
     ballAt(ps, ball.position);
     const ddx = ball.position.x - _prev.x, ddz = ball.position.z - _prev.z, d = Math.hypot(ddx, ddz);
@@ -542,7 +565,7 @@ function frame(time) {
 }
 
 function resize() {
-  idleFrames = 0; tagEls.forEach(t => { t.w = 0; }); boardDone = false; boardT0 = -10;
+  idleFrames = 0; tagEls.forEach(t => { t.cw = 0; }); boardDone = false; boardT0 = -10;
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
