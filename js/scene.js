@@ -9,6 +9,11 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { loadPlayerModel, Player } from './players.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { buildSite } from './site.js';
+import { EffectComposer } from './vendor/EffectComposer.js';
+import { RenderPass } from './vendor/RenderPass.js';
+import { ShaderPass } from './vendor/ShaderPass.js';
+import { OutputPass } from './vendor/OutputPass.js';
+import { FXAAShader } from './vendor/FXAAShader.js';
 
 const canvas = document.getElementById('scene');
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,9 +28,27 @@ try {
 }
 // Netteté adaptative : on part d'une bonne résolution et on la baisse toute seule
 // si l'appareil n'arrive pas à suivre, pour garder un défilement fluide (~60 images/s).
-const maxDpr = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75);
+const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
 let dpr = maxDpr;
 renderer.setPixelRatio(dpr);
+const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+
+/* ---------- Lissage : rendu multi-échantillonné (MSAA x4) puis FXAA ----------
+   La scène est dessinée dans une image à 4 échantillons par pixel (bords nets, sans escaliers),
+   les couleurs sont converties pour l'écran, puis un passage FXAA adoucit ce qui reste
+   (fils du grillage, lignes fines au loin, cheveux). */
+const msaaSamples = renderer.capabilities.isWebGL2 === false ? 0 : Math.min(4, renderer.capabilities.maxSamples || 4);
+const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaaSamples });
+const composer = new EffectComposer(renderer, composerTarget);
+composer.addPass(new RenderPass(null, null));
+composer.addPass(new OutputPass());
+const fxaaPass = new ShaderPass(FXAAShader);
+composer.addPass(fxaaPass);
+function sizeComposer(w, h) {
+  composer.setPixelRatio(dpr);
+  composer.setSize(w, h);
+  fxaaPass.material.uniforms.resolution.value.set(1 / (w * dpr), 1 / (h * dpr));
+}
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -34,8 +57,10 @@ renderer.shadowMap.type = THREE.PCFShadowMap;   // ombres filtrées (douces avec
 
 const WHITE = new THREE.Color('#ffffff');
 const scene = new THREE.Scene();
-scene.background = WHITE;
-scene.fog = new THREE.Fog('#ffffff', 22, 80);
+// le blanc du fond est « sur-exposé » pour ressortir parfaitement blanc après la conversion d'écran
+const PURE_WHITE = new THREE.Color(1, 1, 1).multiplyScalar(6);
+scene.background = PURE_WHITE;
+scene.fog = new THREE.Fog(new THREE.Color(1, 1, 1).multiplyScalar(1.6), 22, 80);   // un blanc un peu plus clair : l'horizon se fond dans le fond blanc
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
@@ -46,10 +71,11 @@ const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 700);
 scene.add(new THREE.HemisphereLight('#ffffff', '#dedcd6', 0.8));
 const sun = new THREE.DirectionalLight('#ffffff', 3.9);
 sun.castShadow = true;
-sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+const shadowRes = small ? 2048 : Math.min(4096, renderer.capabilities.maxTextureSize);
+sun.shadow.mapSize.set(shadowRes, shadowRes);
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 110 });
 sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.02;
+sun.shadow.normalBias = 0.035;
 sun.shadow.radius = small ? 3 : 4;
 scene.add(sun, sun.target);
 
@@ -87,7 +113,7 @@ function clayTexture() {
   g.globalAlpha = 0.035;                                  // passages du filet de traîne
   for (let i = 0; i < 70; i++) { const y = Math.random() * 512; g.fillStyle = Math.random() < 0.5 ? '#000' : '#fff'; g.fillRect(0, y, 512, 2 + Math.random() * 5); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 6);
-  t.anisotropy = 8;
+  t.anisotropy = MAX_ANISO;
   return t;
 }
 const clayBump = clayTexture();
@@ -134,7 +160,7 @@ function netGeometry() {
   return geo;
 }
 // ce qu'on voit : une maille sombre fine, légèrement transparente
-const netTex = meshTexture(64, 7); netTex.repeat.set(netW / 0.045, 1 / 0.045); netTex.anisotropy = 8;
+const netTex = meshTexture(64, 7); netTex.repeat.set(netW / 0.045, 1 / 0.045); netTex.anisotropy = MAX_ANISO;
 const netMat = new THREE.MeshStandardMaterial({ color: '#1e2a24', alphaMap: netTex, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, roughness: 0.9 });
 const net = new THREE.Mesh(netGeometry(), netMat);
 court.add(net);
@@ -266,7 +292,7 @@ court.add(chair);
    ligne par ligne, comme un vrai tableau de stade. */
 const BW = 8, BH = 3.6, BY = 2.35;             // écran : 8 m x 3,6 m, bas de l'écran à 2,35 m
 const boardCanvas = document.createElement('canvas'); boardCanvas.width = 2304; boardCanvas.height = Math.round(2304 * BH / BW);
-const boardTex = new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace = THREE.SRGBColorSpace; boardTex.anisotropy = 8;
+const boardTex = new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace = THREE.SRGBColorSpace; boardTex.anisotropy = MAX_ANISO;
 boardTex.generateMipmaps = true; boardTex.minFilter = THREE.LinearMipmapLinearFilter;
 const board = new THREE.Group();
 {
@@ -288,7 +314,7 @@ const board = new THREE.Group();
   // vitre de protection : un reflet très léger
   P(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.07, roughness: 0.06, metalness: 1, envMapIntensity: 2.2, depthWrite: false }), 0, cy, 0.225, false);
   // plaque du club sous le tableau, avec le logo
-  const logoTex = new THREE.TextureLoader().load('assets/logo/logo-tc-fains-veel-600.webp', t => { idleFrames = 0; }); logoTex.colorSpace = THREE.SRGBColorSpace; logoTex.anisotropy = 8;
+  const logoTex = new THREE.TextureLoader().load('assets/logo/logo-tc-fains-veel-600.webp', t => { idleFrames = 0; }); logoTex.colorSpace = THREE.SRGBColorSpace; logoTex.anisotropy = MAX_ANISO;
   const plateW = 3.1, plateH = plateW * 258 / 600 + 0.18;
   P(new RoundedBoxGeometry(plateW + 0.24, plateH + 0.1, 0.12, 2, 0.04), steel, 0, BY - 0.42 - plateH / 2, 0);
   P(new THREE.PlaneGeometry(plateW + 0.1, plateH - 0.04), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }), 0, BY - 0.42 - plateH / 2, 0.065, false);
@@ -542,14 +568,16 @@ const ANCHORS = {
 };
 const _p = new THREE.Vector3();
 function placeTags() {
-  const w = window.innerWidth, h = window.innerHeight, mob = w < 700;
-  const ox = mob ? 40 : 55, oy = mob ? 31 : 43, top = mob ? 70 : 80;
+  const w = window.innerWidth, h = window.innerHeight, mob = w < 700, short = h < 520 && w > h;
+  const ox = mob ? 40 : short ? 34 : 55, oy = mob ? 31 : short ? 26 : 43, top = mob ? 70 : short ? 56 : 80;
   const placed = [];
   // le titre et le texte de la section à l'écran : les étiquettes ne doivent pas les recouvrir
+  const hide = t => { if (t.shown !== false) { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; t.shown = false; t.last = ''; } };
   const cur = order[clamp(Math.round(ps), 0, order.length - 1)];
+  const anyTag = tagEls.some(t => t.section === (cur && cur.id) || Math.abs(ps - order.findIndex(o => o.id === t.section)) < 0.5);
+  if (!anyTag) { tagEls.forEach(hide); return; }   // agenda, contact : aucune étiquette, aucune mesure de la page
   const stg = cur && cur.el.querySelector('.stage');
   if (stg) for (const c of stg.children) { const r = c.getBoundingClientRect(); if (r.width) placed.push({ x0: r.left - 8, y0: r.top - 8, x1: r.right + 8, y1: r.bottom + 8 }); }
-  const hide = t => { t.el.style.opacity = 0; t.el.style.visibility = 'hidden'; };
   for (const t of tagEls) {
     const idx = order.findIndex(o => o.id === t.section);
     const vis = idx < 0 ? 0 : clamp(1 - Math.abs(ps - idx) * 2.2, 0, 1);
@@ -566,26 +594,34 @@ function placeTags() {
     // et on garde la première qui reste dans l'écran sans chevaucher une autre étiquette
     const prefLeft = x > w * 0.6, prefDown = y < h * 0.4;
     const base = [[prefLeft, prefDown], [prefLeft, !prefDown], [!prefLeft, prefDown], [!prefLeft, !prefDown]];
-    const tries = [...base.map(t => [...t, 1]), ...base.map(t => [...t, 2.2]), ...base.map(t => [...t, 3.4])];   // puis, si tout est pris, une ligne plus longue
+    const ks = [...base.map(t => [...t, 1]), ...base.map(t => [...t, 2.2]), ...base.map(t => [...t, 3.4])];   // puis, si tout est pris, une ligne plus longue
+    const tries = [...ks.map(t => [...t, false]), ...ks.map(t => [...t, true])];   // en dernier recours, la plaque glisse sur le côté pour rester dans l'écran
     let best = null;
-    for (const [L, D, k] of tries) {
-      const rx = L ? x - ox * k - cw : x + ox * k, ry = D ? y + oy * k : y - oy * k - ch;
+    for (const [L, D, k, slide] of tries) {
+      let rx = L ? x - ox * k - cw : x + ox * k, dx = 0;
+      const ry = D ? y + oy * k : y - oy * k - ch;
+      if (slide) { dx = clamp(rx, 8, w - cw - 8) - rx; if (Math.abs(dx) > cw * 0.75) continue; rx += dx; }
       const r = { x0: rx - 6, y0: ry - 6, x1: rx + cw + 6, y1: ry + ch + 6 };
       const inside = r.x0 >= 0 && r.x1 <= w && r.y0 >= top - 10 && r.y1 <= h;
       const free = placed.every(q => r.x1 < q.x0 || r.x0 > q.x1 || r.y1 < q.y0 || r.y0 > q.y1);
-      if (inside && free) { best = { L, D, r, k }; break; }
+      if (inside && free) { best = { L, D, r, k, dx }; break; }
       if (inside) {   // sinon on garde la position qui chevauche le moins
         const over = placed.reduce((a, q) => a + Math.max(0, Math.min(r.x1, q.x1) - Math.max(r.x0, q.x0)) * Math.max(0, Math.min(r.y1, q.y1) - Math.max(r.y0, q.y0)), 0);
-        if (!best || over < best.over) best = { L, D, r, k, over };
+        if (!best || over < best.over) best = { L, D, r, k, dx, over };
       }
     }
     if (!best) { const rx = prefLeft ? x - ox - cw : x + ox, ry = prefDown ? y + oy : y - oy - ch; best = { L: prefLeft, D: prefDown, r: { x0: rx, y0: ry, x1: rx + cw, y1: ry + ch } }; }
     placed.push(best.r);
+    const key = `${Math.round(x)}|${Math.round(y)}|${vis.toFixed(2)}|${best.L}|${best.D}|${best.k || 1}|${(best.dx || 0).toFixed(0)}`;
+    if (key === t.last) continue;   // rien n'a changé : on ne touche pas à la page
+    t.last = key; t.shown = true;
     t.el.style.setProperty('--k', best.k || 1);
+    t.el.style.setProperty('--v', vis.toFixed(2));
+    t.el.style.setProperty('--dx', (best.dx || 0).toFixed(0) + 'px');
     t.el.classList.toggle('tag--left', best.L);
     t.el.classList.toggle('tag--down', best.D);
-    t.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-    t.el.style.opacity = vis.toFixed(3);
+    t.el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    t.el.style.opacity = vis.toFixed(2);
     t.el.style.visibility = vis > 0.02 ? 'visible' : 'hidden';
   }
 }
@@ -626,7 +662,8 @@ function frame(time) {
   camera.position.copy(camPos); camera.lookAt(camLook);
   // décalage de cadrage (la scène glisse à côté des panneaux de texte)
   const a = views[order[Math.min(i, n)].id], b = views[order[Math.min(i + 1, n)].id];
-  const sh = (a.shift + (b.shift - a.shift) * smooth(f)) * (window.innerWidth > 900 ? 1 : 0);
+  const wideScreen = window.innerWidth > 900 || (window.innerHeight < 520 && window.innerWidth > window.innerHeight);   // le texte est à gauche : la scène glisse à droite
+  const sh = (a.shift + (b.shift - a.shift) * smooth(f)) * (wideScreen ? 1 : 0);
   curShift = first ? sh : curShift + (sh - curShift) * (1 - Math.exp(-dt * 6));
   const w = window.innerWidth, h = window.innerHeight;
   camera.setViewOffset(w, h, -curShift * w * 0.28, 0, w, h);
@@ -641,28 +678,6 @@ function frame(time) {
   sun.position.set(Math.cos(ang) * 22 * Math.cos(el), Math.sin(el) * 26, Math.sin(ang) * 22 * Math.cos(el));
   sun.target.position.set(0, 0, 0);
 
-  // la balle d'abord (les joueurs la suivent du regard)
-  if (players) {
-    ball.visible = ps < 2.55;   // devant le tableau d'affichage, la balle laisse la place
-    _prev.copy(ball.position);
-    ballAt(ps, ball.position);
-    const ddx = ball.position.x - _prev.x, ddz = ball.position.z - _prev.z, d = Math.hypot(ddx, ddz);
-    if (!first && d > 1e-5 && d < 3) { _axis.set(ddz / d, 0, -ddx / d); ball.rotateOnWorldAxis(_axis, d / ballR * 0.9); }
-    // les joueurs : déplacement latéral vers la prochaine frappe, petit saut d'appel quand l'autre frappe, puis le coup
-    for (const who of ['far', 'near']) {
-      const pl = players[who], other = who === 'far' ? 'near' : 'far';
-      const x = playerX(who, ps);
-      const last = players.lastX[who] === null ? x : players.lastX[who];
-      const dx = x - last; players.lastX[who] = x;
-      const speed = Math.abs(dx) / Math.max(dt, 1e-3);
-      players.move[who] += (clamp(speed * 0.6, 0, 1) - players.move[who]) * (first ? 1 : 0.15);
-      players.phase[who] += Math.abs(dx) * 5.5;
-      pl.root.position.x = x;
-      const od = ps - nearestHit(other, ps).u;
-      const split = Math.exp(-Math.pow((od - 0.03) / 0.05, 2));
-      pl.apply(ps - nearestHit(who, ps).u, players.move[who], players.phase[who], ball.position, split);
-    }
-  } else ball.visible = false;
   const wasFirst = first;
   first = false;
 
@@ -673,23 +688,50 @@ function frame(time) {
   board.visible = rise > 0.002;
   // le tableau d'affichage suit la section la plus proche
   const boardAnim = updateBoard(order[clamp(Math.round(ps), 0, n)].id, t);
-  camera.updateMatrixWorld();
-  placeTags();
-
-  // rien ne bouge (pas de défilement ni de souris) : on ne redessine pas, la page reste légère
+  // rien ne bouge (pas de défilement ni de souris) : on ne calcule ni ne redessine rien, la page reste légère
   const still = Math.abs(p - ps) < 2e-4 && Math.abs(mouseX - mx) < 1e-3 && Math.abs(mouseY - my) < 1e-3 && Math.abs(sh - curShift) < 1e-3;
   idleFrames = still && !boardAnim ? idleFrames + 1 : 0;
   if (!wasFirst && !capturing && idleFrames > 3) return;
+
+  // la balle d'abord (les joueurs la suivent du regard)
+  if (players) {
+    ball.visible = ps < 2.55;   // devant le tableau d'affichage, la balle laisse la place
+    _prev.copy(ball.position);
+    ballAt(ps, ball.position);
+    const ddx = ball.position.x - _prev.x, ddz = ball.position.z - _prev.z, d = Math.hypot(ddx, ddz);
+    if (!wasFirst && d > 1e-5 && d < 3) { _axis.set(ddz / d, 0, -ddx / d); ball.rotateOnWorldAxis(_axis, d / ballR * 0.9); }
+    // les joueurs : déplacement latéral vers la prochaine frappe, petit saut d'appel quand l'autre frappe, puis le coup
+    for (const who of ['far', 'near']) {
+      const pl = players[who], other = who === 'far' ? 'near' : 'far';
+      const x = playerX(who, ps);
+      const last = players.lastX[who] === null ? x : players.lastX[who];
+      const dx = x - last; players.lastX[who] = x;
+      const speed = Math.abs(dx) / Math.max(dt, 1e-3);
+      players.move[who] += (clamp(speed * 0.6, 0, 1) - players.move[who]) * (wasFirst ? 1 : 0.15);
+      players.phase[who] += Math.abs(dx) * 5.5;
+      pl.root.position.x = x;
+      const od = ps - nearestHit(other, ps).u;
+      const split = Math.exp(-Math.pow((od - 0.03) / 0.05, 2));
+      pl.apply(ps - nearestHit(who, ps).u, players.move[who], players.phase[who], ball.position, split);
+    }
+  } else ball.visible = false;
+  camera.updateMatrixWorld();
+  placeTags();
   adaptQuality(dt, t);
-  renderer.render(scene, camera);
+  composer.passes[0].scene = scene; composer.passes[0].camera = camera;
+  composer.render();
 }
 
 function resize() {
-  idleFrames = 0; tagEls.forEach(t => { t.cw = 0; }); boardDone = false; boardT0 = -10;
+  idleFrames = 0; tagEls.forEach(t => { t.cw = 0; t.last = ''; }); boardDone = false; boardT0 = -10;
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
+  sizeComposer(w, h);
   camera.aspect = w / h;
-  camera.fov = w < h ? 50 : 36;   // plus large sur téléphone
+  // écrans en largeur (ordinateur, tablette couchée, téléphone couché) : on garde le même champ horizontal
+  // qu'en 16:9, pour que le tableau d'affichage et les courts tiennent aussi en 4:3 ; en hauteur : plus large
+  const aspect = w / h;
+  camera.fov = aspect < 1 ? 50 : clamp(2 * Math.atan(0.578 / aspect) * 180 / Math.PI, 34, 50);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);

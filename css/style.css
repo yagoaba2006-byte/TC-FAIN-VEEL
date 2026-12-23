@@ -122,6 +122,9 @@ body.is-intro .hero__content > * { animation: none; opacity: 0; }
   background: #fff; border-radius: 3px; overflow: hidden;
   box-shadow: 0 1px 0 rgba(14,42,32,.06), 0 14px 30px -14px rgba(14,42,32,.45); }
 .tag__card img { display: block; width: 100%; max-width: none; height: 96px; object-fit: cover; }
+/* la plaque arrive en douceur avec la section : elle monte de quelques pixels en apparaissant */
+.tag__card { transform: translateX(var(--dx, 0px)) translateY(calc((1 - var(--v, 1)) * 10px)) scale(calc(.965 + var(--v, 1) * .035)); }
+.tag--down .tag__card { transform: translateX(var(--dx, 0px)) translateY(calc((var(--v, 1) - 1) * 10px)) scale(calc(.965 + var(--v, 1) * .035)); }
 .tag__card p { padding: 9px 13px 11px; font-size: .88rem; line-height: 1.35; color: var(--gris); border-left: 3px solid var(--orange); }
 .tag__card p strong { display: block; color: var(--ink); font-weight: 760; font-stretch: 116%; font-size: 1.08rem; line-height: 1.2; margin-bottom: 2px; }
 .tag:has(img) .tag__card { width: 230px; }
@@ -145,8 +148,9 @@ body.is-intro .hero__content > * { animation: none; opacity: 0; }
   .tag__card { left: calc(40px * var(--k, 1)); bottom: calc(31px * var(--k, 1)); max-width: 44vw; }
   .tag--left .tag__card { right: calc(40px * var(--k, 1)); left: auto; }
   .tag--down .tag__card { bottom: auto; top: calc(31px * var(--k, 1)); }
-  .tag:has(img) .tag__card { width: auto; }
-  .tag__card img, .tag__pics { display: none; }   /* sur téléphone, les étiquettes restent légères */
+  .tag:has(img) .tag__card { width: min(44vw, 172px); }
+  .tag:has(.tag__pics) .tag__card { width: min(46vw, 180px); }
+  .tag__card img { height: 62px; }   /* sur téléphone aussi, chaque endroit garde sa photo */
   .tag__card p { padding: 7px 10px 8px; font-size: .8rem; }
   .tag__card p strong { font-size: .95rem; }
 }
@@ -190,11 +194,49 @@ html:not(.intro-first) .intro:not(.is-playing):not(.is-white) { display: none; }
 .intro.is-white { background: #fff; }
 .intro.is-white .intro__video, .intro.is-white .intro__sound, .intro.is-white .intro__anim { opacity: 0; transition: opacity .25s; }
 
+/* ---------- Téléphone couché et petits écrans peu hauts : tout se resserre pour laisser voir la 3D ---------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .header__bar { height: 52px; }
+  .menu { top: 52px; }
+  .hero { padding: 62px 20px 40px; }
+  .hero__logo { width: min(250px, 58vh); margin-bottom: 10px; }
+  .hero__tagline { font-size: .92rem; margin-bottom: 12px; max-width: 30em; }
+  .stage { top: 60px; padding-top: 2vh; width: min(44%, 400px); margin: 0 0 0 24px; }
+  .stage--bottom { width: min(48%, 440px); }
+  .title { font-size: clamp(2rem, 11vh, 3.1rem); }
+  .lede { margin: 8px 0 12px; font-size: .92rem; }
+  .btn { padding: 9px 14px; font-size: .85rem; }
+  .bureau { font-size: .78rem; }
+  .tag::after { width: calc(44px * var(--k, 1)); }
+  .tag__card { left: calc(34px * var(--k, 1)); bottom: calc(26px * var(--k, 1)); }
+  .tag--left .tag__card { right: calc(34px * var(--k, 1)); left: auto; }
+  .tag--down .tag__card { bottom: auto; top: calc(26px * var(--k, 1)); }
+  .tag:has(img) .tag__card { width: 180px; }
+  .tag:has(.tag__pics) .tag__card { width: 200px; }
+  .tag__card img { height: 52px; }
+  .tag__card p { padding: 6px 9px 7px; font-size: .74rem; }
+  .tag__card p strong { font-size: .88rem; }
+}
+
+/* petits téléphones (iPhone SE, Android compacts) : étiquettes plus compactes */
+@media (max-width: 700px) and (max-height: 700px) {
+  .tag:has(img) .tag__card { width: min(40vw, 150px); }
+  .tag:has(.tag__pics) .tag__card { width: min(42vw, 158px); }
+  .tag__card img { height: 46px; }
+  .tag__card p { padding: 5px 8px 6px; font-size: .72rem; }
+  .tag__card p strong { font-size: .84rem; }
+  .title { font-size: 2.5rem; }
+}
+/* grands écrans : le logo d'accueil grandit avec l'écran */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .hero__logo { width: min(640px, 34vw); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero__logo, .hero__tagline, .hero__actions { animation: none; }
   html { scroll-behavior: auto; }
 }
 
 /* crédit de la vue aérienne (section Le club) */
-.credit { margin-top: 10px; font-size: .72rem; color: var(--clair); }
+.credit { display: table; margin-top: 10px; font-size: .72rem; color: var(--clair); }
 .no-3d .credit { display: none; }

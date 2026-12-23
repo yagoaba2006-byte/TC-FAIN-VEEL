@@ -100,7 +100,7 @@ function makeRacket(colors) {
   const stripeGeo = new THREE.ExtrudeGeometry(stripeShape, { depth: 0.006, bevelEnabled: false, curveSegments: 64 }); stripeGeo.translate(0, 0, -0.003);
   const stripe = new THREE.Mesh(stripeGeo, accent); stripe.position.y = HC; g.add(stripe);
   // cordage
-  const strings = new THREE.Mesh(new THREE.PlaneGeometry(RX * 2.1, RY * 2.05), new THREE.MeshStandardMaterial({ color: '#f6f6f2', alphaMap: STRINGS, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6 }));
+  const strings = new THREE.Mesh(new THREE.PlaneGeometry(RX * 2.1, RY * 2.05), new THREE.MeshStandardMaterial({ color: '#f6f6f2', alphaMap: STRINGS, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.6 }));
   const clip = new THREE.Shape(); ovalPath(clip, RX, RY, 0, false);
   strings.geometry = new THREE.ShapeGeometry(clip, 48);
   const uv = strings.geometry.attributes.uv, pos = strings.geometry.attributes.position;
@@ -150,7 +150,7 @@ export async function loadPlayerModel(url, height) {
       o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       mats.forEach(m => {
-        if (/hair|lash/i.test(m.name + o.name)) { m.transparent = false; m.alphaTest = 0.45; m.side = THREE.DoubleSide; m.depthWrite = true; }
+        if (/hair|lash/i.test(m.name + o.name)) { m.transparent = false; m.alphaTest = 0.45; m.alphaToCoverage = true; m.side = THREE.DoubleSide; m.depthWrite = true; }
         if ('metalness' in m) { m.metalness = 0; m.roughness = Math.max(m.roughness ?? 0.8, 0.6); }
         m.envMapIntensity = 0.6;
       });

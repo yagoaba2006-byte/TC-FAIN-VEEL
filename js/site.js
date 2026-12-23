@@ -45,8 +45,15 @@ function hall() {
   });
   // murs bas tout autour (blancs), avec une large ouverture vitrée en façade
   const wall = (w, d, x, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, WH, d), WALL); m.position.set(x, WH / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); };
-  wall(HW, 0.3, 0, -HL / 2); wall(0.3, HL, -HW / 2, 0); wall(0.3, HL, HW / 2, 0);
-  wall(HW * 0.3, 0.3, -HW * 0.35, HL / 2); wall(HW * 0.3, 0.3, HW * 0.35, HL / 2);
+  wall(HW, 0.3, 0, HL / 2); wall(0.3, HL, -HW / 2, 0); wall(0.3, HL, HW / 2, 0);
+  wall(HW * 0.3, 0.3, -HW * 0.35, -HL / 2); wall(HW * 0.3, 0.3, HW * 0.35, -HL / 2);
+  // l'entrée vitrée (côté courts extérieurs) : c'est là que se trouve le club-house
+  const glassMat = new THREE.MeshStandardMaterial({ color: '#a9c3cb', roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.55 });
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(HW * 0.4, WH - 0.2, 0.08), glassMat); glass.position.set(0, (WH - 0.2) / 2, -HL / 2); g.add(glass);
+  const frameMat = mat('#1f3b2c', 0.5);
+  for (let i = 0; i <= 8; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, WH - 0.2, 0.14), frameMat); m.position.set(-HW * 0.2 + i * HW * 0.05, (WH - 0.2) / 2, -HL / 2); g.add(m); }
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(HW * 0.44, 0.16, 2.6), WALL); canopy.position.set(0, WH - 0.05, -HL / 2 - 1.3); canopy.castShadow = true; g.add(canopy);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(HW * 0.44, 0.18, 0.06), mat('#d96b29', 0.6)); bar.position.set(0, WH - 0.05, -HL / 2 - 2.6); g.add(bar);
   // voûte : des arcs blancs (la charpente) et une toile translucide
   const arch = new THREE.Shape();
   const N = 28;
@@ -88,9 +95,19 @@ function satellite() {
   const n = (P[1].x - P[0].x) * (P[2].z - P[0].z) - (P[1].z - P[0].z) * (P[2].x - P[0].x);
   g.setIndex(n < 0 ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]);
   const tex = new THREE.TextureLoader().load('assets/img/vue-satellite.webp', () => window.dispatchEvent(new Event('tcfv-redraw')));
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0, transparent: true, opacity: 0, depthWrite: false }));
   m.position.y = 0.012; m.receiveShadow = true; m.renderOrder = -1; m.visible = false;
+  // la carte se déplie en cercle autour des courts extérieurs (plutôt qu'un simple fondu)
+  const reveal = { value: 0 }, center = { value: new THREE.Vector2(10.5, 0) };
+  m.material.onBeforeCompile = sh => {
+    sh.uniforms.uReveal = reveal; sh.uniforms.uCenter = center;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSat;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSat = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSat;\nuniform float uReveal;\nuniform vec2 uCenter;')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(uReveal - 45.0, uReveal, length(vSat - uCenter));');
+  };
+  m.userData.reveal = reveal;
   return m;
 }
 
@@ -110,6 +127,6 @@ export function buildSite(scene) {
     hallCenter: new THREE.Vector3(c.x, 0, c.z),
     hallEntry: new THREE.Vector3(entry.x, 0, entry.z),
     // la vue satellite apparaît en fondu (0 → 1) dans la vue d'ensemble
-    setSatellite(k) { sat.material.opacity = k; sat.visible = k > 0.01; }
+    setSatellite(k) { sat.material.opacity = Math.min(1, k * 2.5); sat.userData.reveal.value = 15 + k * k * 300; sat.visible = k > 0.01; }
   };
 }
