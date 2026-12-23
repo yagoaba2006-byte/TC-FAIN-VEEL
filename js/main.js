@@ -67,8 +67,16 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
       var p = video.play();
       if (p && p.catch) p.catch(muted);
     }
-    // certains navigateurs intégrés ne répondent ni oui ni non : si rien ne bouge après 1,5 s, image animée
-    setTimeout(function () { if (!started && !intro.hidden) animatedFallback(); }, 1500);
+    // Certains navigateurs intégrés ne répondent ni oui ni non. On ne bascule sur l'image animée que si
+    // la vidéo est prête mais reste bloquée, jamais parce qu'elle est encore en train de se charger
+    // (sinon, sur une connexion lente, on montrerait la version image au lieu de la vraie vidéo).
+    var t0 = Date.now();
+    var watch = setInterval(function () {
+      if (started || fallbackOn || intro.hidden) { clearInterval(watch); return; }
+      var waited = Date.now() - t0;
+      var ready = video.readyState >= 3;          // assez de vidéo chargée pour jouer
+      if ((ready && video.paused && waited > 2500) || waited > 12000) { clearInterval(watch); animatedFallback(); }
+    }, 500);
   }
   video.addEventListener('playing', function () { started = true; });
 
