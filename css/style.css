@@ -53,7 +53,7 @@ main, .footer { position: relative; z-index: 1; }
   transition: transform .25s, box-shadow .25s, background .25s;
 }
 .btn:hover { transform: translateY(-2px); background: var(--vert); border-color: var(--vert); box-shadow: 0 18px 34px -14px rgba(4, 129, 95, .55); }
-.btn--line { background: rgba(255,255,255,.7); color: var(--ink); backdrop-filter: blur(10px); box-shadow: none; }
+.btn--line { background: rgba(255,255,255,.88); color: var(--ink); box-shadow: none; }
 .btn--line:hover { background: #fff; color: var(--ink); border-color: var(--ink); box-shadow: var(--ombre); }
 
 /* ---------- Menu flottant ---------- */
@@ -107,7 +107,7 @@ main, .footer { position: relative; z-index: 1; }
 /* Un seul panneau translucide par section */
 .panel {
   padding: clamp(26px, 3.4vw, 42px); border-radius: 30px;
-  background: rgba(255, 255, 255, .74); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  background: rgba(255, 255, 255, .9);   /* pas de flou d'arrière-plan : bien plus fluide au défilement */
   border: 1px solid rgba(255, 255, 255, .95); box-shadow: 0 40px 80px -40px rgba(30, 40, 38, .35), 0 2px 6px rgba(30, 40, 38, .04);
 }
 .panel--wide { max-width: 980px; margin-inline: auto; }
@@ -192,7 +192,6 @@ html:not(.intro-first) .intro:not(.is-playing):not(.is-white) { display: none; }
 .intro-first body { overflow: hidden; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 .intro__video { width: 100%; height: 100%; object-fit: cover; }
-.intro__skip { position: absolute; right: 20px; bottom: 20px; padding: 10px 18px; border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.5); font: 600 .95rem var(--corps); cursor: pointer; }
 /* Bouton « Activer le son » : il n'apparaît que si le navigateur a bloqué le son de la vidéo */
 .intro__sound { position: absolute; left: 20px; bottom: 20px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px 10px 14px; border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.5); font: 600 .95rem var(--corps); cursor: pointer; }
 .intro__sound[hidden] { display: none; }
@@ -205,11 +204,8 @@ html:not(.intro-first) .intro:not(.is-playing):not(.is-white) { display: none; }
   .intro__sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 .intro.is-white { background: #fff; }
-.intro__hint { display: none; position: absolute; left: 50%; bottom: 14vh; transform: translateX(-50%); margin: 0; padding: 10px 20px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: 600 .95rem var(--corps); letter-spacing: .02em; backdrop-filter: blur(6px); animation: pulse 1.6s ease-in-out infinite; }
-.intro.is-waiting .intro__hint { display: block; }
-.intro.is-waiting { cursor: pointer; }
-@keyframes pulse { 50% { opacity: .45; } }
-.intro.is-white .intro__video, .intro.is-white .intro__skip, .intro.is-white .intro__sound { opacity: 0; transition: opacity .25s; }
+.intro.is-waiting .intro.is-waiting { cursor: pointer; }
+.intro.is-white .intro__video, .intro.is-white .intro__sound { opacity: 0; transition: opacity .25s; }
 body.is-intro .hero__content > *, body.is-intro .hero__scroll { animation: none; opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {

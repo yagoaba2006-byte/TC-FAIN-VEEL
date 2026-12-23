@@ -19,7 +19,11 @@ try {
   document.documentElement.classList.add('no-3d');
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75));
+// Netteté adaptative : on part d'une bonne résolution et on la baisse toute seule
+// si l'appareil n'arrive pas à suivre, pour garder un défilement fluide (~60 images/s).
+const maxDpr = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75);
+let dpr = maxDpr;
+renderer.setPixelRatio(dpr);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -40,11 +44,11 @@ const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
 scene.add(new THREE.HemisphereLight('#ffffff', '#dedcd6', 0.8));
 const sun = new THREE.DirectionalLight('#fffaf2', 3.9);
 sun.castShadow = true;
-sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
+sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.02;
-sun.shadow.radius = 4;
+sun.shadow.radius = small ? 3 : 4;
 scene.add(sun, sun.target);
 
 /* ---------- Matières ---------- */
@@ -295,6 +299,7 @@ Promise.all([loadPlayerModel('assets/models/bryce.glb', 1.80), loadPlayerModel('
   far.root.position.set(0, 0.092, -BASE); near.root.position.set(0, 0.092, BASE);
   scene.add(far.root, near.root);
   players = { far, near, phase: { far: 0, near: 0 }, lastX: { far: null, near: null }, move: { far: 0, near: 0 } };
+  idleFrames = 0;
   HITS.forEach((h, i) => {
     const s = h.who === 'far' ? 1 : -1, o = offset[h.who];
     contact[i].set(h.x + o.x * s, o.y + 0.092, (h.who === 'far' ? -BASE : BASE) + o.z * s);
@@ -330,9 +335,25 @@ function sectionProgress() {
   return r0.top > mid ? -0.5 : order.length - 0.5;
 }
 
+let idleFrames = 0, perfSum = 0, perfN = 0, lastAdjust = 0;
+const capturing = /[?&]capture=1/.test(location.search);
+// mesure de la fluidité : si les images mettent trop de temps, on baisse la netteté (et on la remonte si ça va)
+function adaptQuality(dt, t) {
+  if (capturing) return;
+  perfSum += dt; perfN++;
+  if (perfN < 45 || t - lastAdjust < 1.5) return;
+  const avg = perfSum / perfN; perfSum = 0; perfN = 0; lastAdjust = t;
+  let next = dpr;
+  if (avg > 1 / 48) next = Math.max(1, dpr - 0.25);
+  else if (avg < 1 / 58 && dpr < maxDpr) next = Math.min(maxDpr, dpr + 0.125);
+  if (next !== dpr) { dpr = next; renderer.setPixelRatio(dpr); resize(); }
+}
+
 function frame(time) {
   const t = time / 1000;
   const dt = lastT === null ? 1 / 60 : clamp(t - lastT, 0, 0.1); lastT = t;
+  // pendant la vidéo d'intro, la 3D ne calcule rien : toute la puissance va à la vidéo
+  if (!capturing && document.body.classList.contains('intro-open')) return;
   const p = clamp(sectionProgress(), 0, order.length - 1);
   // avancement lissé : tout suit le défilement avec de l'inertie, sans à-coups
   ps = (first || reduced) ? p : ps + (p - ps) * (1 - Math.exp(-dt * 5.5));
@@ -379,12 +400,19 @@ function frame(time) {
     const ddx = ball.position.x - _prev.x, ddz = ball.position.z - _prev.z, d = Math.hypot(ddx, ddz);
     if (!first && d > 1e-5 && d < 3) { _axis.set(ddz / d, 0, -ddx / d); ball.rotateOnWorldAxis(_axis, d / ballR * 0.9); }
   } else ball.visible = false;
+  const wasFirst = first;
   first = false;
 
+  // rien ne bouge (pas de défilement ni de souris) : on ne redessine pas, la page reste légère
+  const still = Math.abs(p - ps) < 2e-4 && Math.abs(mouseX - mx) < 1e-3 && Math.abs(mouseY - my) < 1e-3 && Math.abs(sh - curShift) < 1e-3;
+  idleFrames = still ? idleFrames + 1 : 0;
+  if (!wasFirst && !capturing && idleFrames > 3) return;
+  adaptQuality(dt, t);
   renderer.render(scene, camera);
 }
 
 function resize() {
+  idleFrames = 0;
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;

@@ -5,7 +5,7 @@
 /* ---------- Défilement fluide (avec inertie), sauf si l'utilisateur préfère moins d'animations ---------- */
 var lenis = null;
 if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  lenis = new window.Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.9, anchors: { offset: -70 } });
+  lenis = new window.Lenis({ autoRaf: true, lerp: 0.1, wheelMultiplier: 1, anchors: { offset: -70 } });
   window.__lenis = lenis;
 }
 
@@ -18,7 +18,6 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
 (function () {
   var intro = document.getElementById('intro');
   var video = document.getElementById('introVideo');
-  var skip = document.getElementById('introSkip');
   var sound = document.getElementById('introSound');
   var replay = document.getElementById('replayIntro');
   var header = document.querySelector('.header');
@@ -63,11 +62,11 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
 
   // Si le téléphone refuse toute lecture automatique (mode économie d'énergie sur iPhone…),
   // l'intro reste affichée et démarre au premier toucher, n'importe où sur l'écran (avec le son).
+  // Aucun bouton : on ne peut ni la passer ni la lancer, elle se joue.
   function waitForTouch() {
     if (sound) sound.hidden = true;
     intro.classList.add('is-waiting');
     function go(e) {
-      if (e && e.target && e.target.closest && e.target.closest('#introSkip')) return;
       intro.removeEventListener('pointerdown', go);
       intro.removeEventListener('keydown', go);
       intro.classList.remove('is-waiting');
@@ -101,8 +100,6 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
   });
 
   video.addEventListener('ended', finish);
-  skip.addEventListener('click', finish);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !intro.hidden) finish(); });
   if (replay) replay.addEventListener('click', function () { window.scrollTo(0, 0); open(); });
 
   if (!seen) open();   // l'intro fait partie du site : elle se joue à chaque arrivée, pour tout le monde
