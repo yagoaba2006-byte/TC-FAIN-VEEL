@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tennis Club de Fains-Véel – Club de tennis et pickleball en Meuse (55)</title>
+  <meta name="claude:search" content="Site web épuré d'un club de tennis de village, comme une salle blanche infinie : une intro vidéo de service, puis le logo vert et orange, de grandes photos des terrains posées avec une ombre douce, deux joueurs qui s'échangent la balle, puis le club, les façons de jouer, l'agenda et le contact.">
+  <meta name="description" content="Le Tennis Club de Fains-Véel, à 3 km de Bar-le-Duc : 4 terrains (2 couverts, 2 extérieurs éclairés), école de tennis dès 4 ans, pickleball, compétitions par équipe et tournois.">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" type="image/png" href="assets/logo/favicon.png">
+  <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+
+  <!-- Aperçu quand le lien est partagé (WhatsApp, Facebook…) -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Tennis Club de Fains-Véel">
+  <meta property="og:description" content="Tennis et pickleball à Fains-Véel (Meuse) : terrains couverts et extérieurs éclairés, école de tennis dès 4 ans, compétitions et tournois.">
+  <meta property="og:image" content="assets/img/courts-exterieurs-1600.webp">
+  <meta property="og:locale" content="fr_FR">
+
+  <script>
+    // première visite : l'intro s'affiche tout de suite (avant même le chargement des scripts)
+    try { if (sessionStorage.getItem('tcfv-intro') !== 'vue' && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro-first'); } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SportsClub",
+    "name": "Tennis Club de Fains-Véel",
+    "alternateName": "FAINS VEEL TC",
+    "sport": ["Tennis", "Pickleball"],
+    "telephone": "+33678594781",
+    "email": "contact.tcfv@gmail.com",
+    "address": { "@type": "PostalAddress", "streetAddress": "27 rue du Stade", "postalCode": "55000", "addressLocality": "Fains-Véel", "addressRegion": "Meuse", "addressCountry": "FR" },
+    "sameAs": ["https://tenup.fft.fr/club/55550422"]
+  }
+  </script>
+</head>
+<body>
+
+<!-- ============ INTRO VIDÉO (première visite seulement, peut être passée) ============ -->
+<div class="intro" id="intro">
+  <video class="intro__video" id="introVideo" playsinline preload="auto" poster="assets/video/intro-poster.jpg">
+    <source src="assets/video/intro.mp4" type="video/mp4">
+  </video>
+  <button class="intro__skip" id="introSkip" type="button">Passer l'intro</button>
+</div>
+
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+
+<!-- La salle blanche en 3D, derrière tout le site -->
+<canvas class="scene" id="scene" aria-hidden="true"></canvas>
+
+<!-- ============ MENU FLOTTANT ============ -->
+<header class="header" id="header">
+  <div class="header__pill">
+    <a class="header__logo" href="#accueil" aria-label="Tennis Club de Fains-Véel, retour en haut">
+      <img src="assets/logo/embleme.png" alt="" width="434" height="487">
+      <span>TC Fains-Véel</span>
+    </a>
+    <nav class="menu" id="menu" aria-label="Menu principal">
+      <a href="#club">Le club</a>
+      <a href="#jouer">Jouer</a>
+      <a href="#agenda">Agenda</a>
+      <a class="menu__cta" href="#contact">Contact</a>
+    </nav>
+    <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="menu">
+      <span></span><span></span><span class="visually-hidden">Menu</span>
+    </button>
+  </div>
+</header>
+
+<main id="contenu">
+
+  <!-- ============ ACCUEIL : la salle blanche infinie ============ -->
+  <section class="hero" id="accueil">
+    <div class="hero__content">
+      <h1 class="hero__logo">
+        <img src="assets/logo/logo-tc-fains-veel.webp" alt="Tennis Club de Fains-Véel" width="1159" height="499">
+      </h1>
+      <p class="hero__tagline">Tennis et pickleball toute l'année, dans un cadre champêtre à 3&nbsp;km de Bar-le-Duc.</p>
+      <div class="hero__actions">
+        <a class="btn" href="#jouer">Venir jouer</a>
+        <a class="btn btn--line" href="#contact">Nous contacter</a>
+      </div>
+    </div>
+    <a class="hero__scroll" href="#club">Faites défiler</a>
+  </section>
+
+  <!-- ============ LE CLUB ============ -->
+  <section class="section section--left" id="club">
+    <div class="wrap">
+      <div class="panel reveal">
+        <p class="label">Le club</p>
+        <h2 class="lead">Un club de village pour jouer toute l'année, en loisir ou en compétition, <em>dès 4&nbsp;ans</em>.</h2>
+        <ul class="facts">
+          <li><strong>2</strong>courts couverts en résine</li>
+          <li><strong>2</strong>courts extérieurs éclairés</li>
+          <li><strong>12</strong>mois sur 12</li>
+        </ul>
+      </div>
+      <div class="strip reveal">
+        <figure><img src="assets/img/courts-exterieurs-800.webp" alt="Les terrains extérieurs en terre artificielle, avec leurs éclairages" width="800" height="600" loading="lazy"><figcaption>Extérieur</figcaption></figure>
+        <figure><img src="assets/img/salle-couverte-800.webp" alt="La salle couverte et ses deux terrains en résine" width="800" height="1067" loading="lazy"><figcaption>Salle couverte</figcaption></figure>
+        <figure><img src="assets/img/club-house-800.webp" alt="Le club-house lumineux et son bar en bois" width="800" height="1067" loading="lazy"><figcaption>Club-house</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ JOUER ============ -->
+  <section class="section" id="jouer">
+    <div class="wrap">
+      <div class="panel panel--wide reveal">
+        <p class="label">Jouer</p>
+        <h2 class="lead">Trois façons de jouer au club</h2>
+        <div class="offers">
+          <article><h3>École de tennis</h3><p>Dès 4&nbsp;ans, on apprend en jouant.</p><span class="soon">Horaires à venir</span></article>
+          <article><h3>Loisir et compétition</h3><p>En salle l'hiver, dehors aux beaux jours.</p><span class="soon">Créneaux à venir</span></article>
+          <article><h3>Pickleball</h3><p>Facile à prendre en main, à tout âge.</p><span class="soon">Créneaux à venir</span></article>
+        </div>
+        <div class="join" id="inscription">
+          <p><strong>S'inscrire&nbsp;:</strong> les modalités arrivent bientôt. En attendant, contactez-nous.</p>
+          <a class="btn" href="#contact">Nous contacter</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ AGENDA ============ -->
+  <section class="section section--left" id="agenda">
+    <div class="wrap">
+      <div class="panel reveal">
+        <p class="label">Agenda</p>
+        <h2 class="lead">Les rendez-vous du club</h2>
+        <ul class="dates">
+          <li><span>Novembre</span><div><strong>Tournoi indoor</strong>Sur les courts couverts</div></li>
+          <li><span>Août</span><div><strong>Tournoi outdoor</strong>Sur les courts extérieurs</div></li>
+          <li><span>À venir</span><div><strong>Portes ouvertes</strong>Visiter, taper des balles, rencontrer les membres</div></li>
+          <li><span>À venir</span><div><strong>Journée du sport</strong>Avec la mairie de Fains-Véel</div></li>
+        </ul>
+        <p class="note">Équipes hommes et dames en championnat. <a class="arrow" href="https://tenup.fft.fr/club/55550422" target="_blank" rel="noopener">Rencontres et tournois sur Ten'Up</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONTACT ============ -->
+  <section class="section" id="contact">
+    <div class="wrap">
+      <div class="panel panel--contact reveal">
+        <div>
+          <p class="label">Contact</p>
+          <h2 class="lead">Une question&nbsp;? Appelez-nous.</h2>
+          <dl class="coords">
+            <dt>Téléphone</dt><dd><a href="tel:+33678594781">06 78 59 47 81</a></dd>
+            <dt>E-mail</dt><dd><a href="mailto:contact.tcfv@gmail.com">contact.tcfv@gmail.com</a></dd>
+            <dt>Adresse</dt><dd>27 rue du Stade, 55000 Fains-Véel</dd>
+          </dl>
+          <div class="hero__actions hero__actions--left">
+            <a class="btn" href="tel:+33678594781">Appeler</a>
+            <a class="btn btn--line" href="https://www.google.com/maps/dir/?api=1&amp;destination=27+rue+du+Stade+55000+Fains-V%C3%A9el" target="_blank" rel="noopener">Itinéraire</a>
+          </div>
+        </div>
+        <div class="bureau">
+          <p class="bureau__title">Le bureau</p>
+          <p><strong>Annette Marsat</strong>Présidente</p>
+          <p><strong>Jean-Philippe Rousse</strong>Co-président</p>
+          <p><strong>Alain Schneider</strong>Co-président</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <img class="footer__logo" src="assets/logo/logo-tc-fains-veel-600.webp" alt="Tennis Club de Fains-Véel" width="600" height="258" loading="lazy">
+    <div class="footer__links">
+      <a href="https://tenup.fft.fr/club/55550422" target="_blank" rel="noopener">Le club sur Ten'Up</a>
+      <button type="button" class="footer__replay" id="replayIntro">Revoir l'intro</button>
+    </div>
+  </div>
+  <p class="footer__legal">Association loi 1901 · © <span id="year">2026</span> Tennis Club de Fains-Véel</p>
+</footer>
+
+<script src="js/vendor/lenis.min.js" defer></script>
+<script src="js/main.js" defer></script>
+<script type="module" src="js/scene.js"></script>
+</body>
+</html>

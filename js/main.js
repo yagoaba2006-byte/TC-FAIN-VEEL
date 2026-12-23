@@ -1,0 +1,123 @@
+/* =========================================================
+   Tennis Club de Fains-Véel — scripts du site
+   ========================================================= */
+
+/* ---------- Défilement fluide (avec inertie), sauf si l'utilisateur préfère moins d'animations ---------- */
+var lenis = null;
+if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  lenis = new window.Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.9, anchors: { offset: -70 } });
+  window.__lenis = lenis;
+}
+
+/* ---------- Intro vidéo ----------
+   Le visiteur clique sur « Entrer sur le site » : la vidéo se lance avec le son.
+   Elle contient tout : le service, la balle qui fissure la vitre, puis la vitre qui
+   s'effondre vers le bas (rendu Adobe Firefly) jusqu'à la salle blanche.
+   La vidéo finit sur du blanc : on enchaîne sur le site, le logo apparaît,
+   puis le texte et les boutons. Jouée une fois par visite ; « Passer l'intro » ou Échap l'arrêtent. */
+(function () {
+  var intro = document.getElementById('intro');
+  var video = document.getElementById('introVideo');
+  var skip = document.getElementById('introSkip');
+  var replay = document.getElementById('replayIntro');
+  var header = document.querySelector('.header');
+  var heroItems = document.querySelectorAll('.hero__content > *');
+  if (!intro || !video) return;
+
+  // téléphone tenu à la verticale : version verticale de la vidéo (cadrée sur la balle)
+  if (window.innerHeight > window.innerWidth) {
+    video.poster = 'assets/video/intro-mobile-poster.jpg';
+    video.src = 'assets/video/intro-mobile.mp4';
+    video.load();
+  }
+
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var seen = false;
+  try { seen = sessionStorage.getItem('tcfv-intro') === 'vue'; } catch (e) {}
+
+  function open() {
+    intro.hidden = false;
+    intro.classList.remove('is-leaving', 'is-playing', 'is-white');
+    document.body.classList.add('intro-open', 'is-intro');
+    if (lenis) { lenis.scrollTo(0, { immediate: true }); lenis.stop(); }
+    video.currentTime = 0;
+    play();
+  }
+
+  // l'animation se lance toute seule : avec le son si le navigateur l'autorise,
+  // sinon sans le son (les navigateurs bloquent le son tant qu'on n'a pas cliqué)
+  function play() {
+    intro.classList.add('is-playing');
+    video.muted = false;
+    var p = video.play();
+    if (p && p.catch) p.catch(function () {
+      video.muted = true;
+      var p2 = video.play();
+      if (p2 && p2.catch) p2.catch(finish);   // lecture impossible (mode économie d'énergie…) : on entre sur le site
+    });
+  }
+
+  // fin de la vidéo (déjà blanche) : l'intro s'efface, le logo puis le reste apparaissent
+  function finish() {
+    try { sessionStorage.setItem('tcfv-intro', 'vue'); } catch (e) {}
+    intro.classList.add('is-white');
+    window.scrollTo(0, 0);
+    setTimeout(function () {
+      document.body.classList.remove('intro-open', 'is-intro');
+      document.documentElement.classList.remove('intro-first');
+      if (lenis) lenis.start();
+      intro.classList.add('is-leaving');
+      setTimeout(function () { intro.hidden = true; video.pause(); }, 700);
+    }, 250);
+  }
+
+  video.addEventListener('ended', finish);
+  skip.addEventListener('click', finish);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !intro.hidden) finish(); });
+  if (replay) replay.addEventListener('click', function () { window.scrollTo(0, 0); open(); });
+
+  if (!seen && !reduced) open();
+  else { intro.hidden = true; document.documentElement.classList.remove('intro-first'); }
+})();
+
+/* ---------- En-tête : fond blanc après le haut de page ---------- */
+(function () {
+  var header = document.getElementById('header');
+  function update() { header.classList.toggle('is-scrolled', window.scrollY > 40); }
+  update();
+  window.addEventListener('scroll', update, { passive: true });
+})();
+
+/* ---------- Menu mobile ---------- */
+(function () {
+  var burger = document.getElementById('burger');
+  var menu = document.getElementById('menu');
+  burger.addEventListener('click', function () {
+    var open = burger.getAttribute('aria-expanded') === 'true';
+    burger.setAttribute('aria-expanded', String(!open));
+    menu.classList.toggle('is-open', !open);
+  });
+  menu.addEventListener('click', function (e) {
+    if (e.target.tagName === 'A') {
+      burger.setAttribute('aria-expanded', 'false');
+      menu.classList.remove('is-open');
+    }
+  });
+})();
+
+/* ---------- Apparitions douces au scroll ---------- */
+(function () {
+  var items = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) {
+    items.forEach(function (el) { el.classList.add('is-visible'); });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) { entry.target.classList.add('is-visible'); io.unobserve(entry.target); }
+    });
+  }, { threshold: 0.12 });
+  items.forEach(function (el) { io.observe(el); });
+})();
+
+document.getElementById('year').textContent = new Date().getFullYear();
