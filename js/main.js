@@ -44,38 +44,49 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
     play();
   }
 
-  // l'animation se lance toute seule : avec le son si le navigateur l'autorise,
-  // sinon sans le son (les navigateurs bloquent le son tant qu'on n'a pas cliqué),
-  // et le bouton « Activer le son » apparaît alors en bas à gauche
+  // L'animation se lance toute seule, sans aucun clic.
+  // 1) Sur ordinateur, on tente avec le son ; sinon (et sur téléphone) sans le son, ce qui est toujours autorisé.
+  // 2) Si le navigateur refuse quand même toute vidéo automatique (iPhone en mode économie d'énergie,
+  //    navigateur intégré de Gmail, Instagram…), on joue la même animation en image animée :
+  //    les images animées ne sont jamais bloquées. Elle se lance donc dans tous les cas.
+  var started = false, fallbackOn = false;
   function play() {
     intro.classList.add('is-playing');
-    video.muted = false;
-    if (sound) sound.hidden = true;
-    var p = video.play();
-    if (p && p.catch) p.catch(function () {
+    started = false;
+    var touch = window.matchMedia('(pointer: coarse)').matches;
+    function muted() {
       video.muted = true;
       if (sound) sound.hidden = false;
       var p2 = video.play();
-      if (p2 && p2.catch) p2.catch(waitForTouch);
-    });
-  }
-
-  // Si le téléphone refuse toute lecture automatique (mode économie d'énergie sur iPhone…),
-  // l'intro reste affichée et démarre au premier toucher, n'importe où sur l'écran (avec le son).
-  // Aucun bouton : on ne peut ni la passer ni la lancer, elle se joue.
-  function waitForTouch() {
-    if (sound) sound.hidden = true;
-    intro.classList.add('is-waiting');
-    function go(e) {
-      intro.removeEventListener('pointerdown', go);
-      intro.removeEventListener('keydown', go);
-      intro.classList.remove('is-waiting');
-      video.muted = false;
-      var p = video.play();
-      if (p && p.catch) p.catch(finish);
+      if (p2 && p2.catch) p2.catch(animatedFallback);
     }
-    intro.addEventListener('pointerdown', go);
-    intro.addEventListener('keydown', go);
+    if (touch) muted();
+    else {
+      video.muted = false;
+      if (sound) sound.hidden = true;
+      var p = video.play();
+      if (p && p.catch) p.catch(muted);
+    }
+    // certains navigateurs intégrés ne répondent ni oui ni non : si rien ne bouge après 1,5 s, image animée
+    setTimeout(function () { if (!started && !intro.hidden) animatedFallback(); }, 1500);
+  }
+  video.addEventListener('playing', function () { started = true; });
+
+  function animatedFallback() {
+    if (fallbackOn || started) return;
+    fallbackOn = true;
+    video.pause();
+    if (sound) sound.hidden = true;
+    var img = new Image();
+    img.className = 'intro__video intro__anim';
+    img.alt = '';
+    img.onload = function () {
+      video.style.visibility = 'hidden';
+      setTimeout(finish, 8550);           // même durée que la vidéo
+    };
+    img.onerror = finish;
+    img.src = (window.innerHeight > window.innerWidth ? 'assets/video/intro-mobile-anim.webp' : 'assets/video/intro-anim.webp') + '?v=' + Date.now();
+    intro.appendChild(img);
   }
 
   // fin de la vidéo (déjà blanche) : l'intro s'efface, le logo puis le reste apparaissent
@@ -88,7 +99,7 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
       document.documentElement.classList.remove('intro-first');
       if (lenis) lenis.start();
       intro.classList.add('is-leaving');
-      setTimeout(function () { intro.hidden = true; video.pause(); }, 700);
+      setTimeout(function () { intro.hidden = true; video.pause(); var a = intro.querySelector('.intro__anim'); if (a) a.remove(); video.style.visibility = ''; fallbackOn = false; }, 700);
     }, 250);
   }
 
