@@ -292,7 +292,7 @@ function nearestHit(who, u) {
   return best;
 }
 Promise.all([loadPlayerModel('assets/models/bryce.glb', 1.80), loadPlayerModel('assets/models/sophie.glb', 1.70)]).then(([tplFar, tplNear]) => {
-  const far = new Player(1, tplFar), near = new Player(-1, tplNear);
+  const far = new Player(1, tplFar, { frame: '#1b1b1d', accent: '#c62828', grip: '#f4f4f0' }), near = new Player(-1, tplNear, { frame: '#f3f1ec', accent: '#d96b29', grip: '#f4f4f0' });
   // position du tamis au moment de la frappe, pour chaque joueur (repère d'un joueur qui regarde vers +Z)
   const offset = {};
   [['far', tplFar], ['near', tplNear]].forEach(([who, tpl]) => { const probe = new Player(1, tpl); probe.apply(0, 0, 0); offset[who] = probe.racketCenter(new THREE.Vector3()); });
@@ -324,15 +324,22 @@ function ballAt(u, out) {
 const _prev = new THREE.Vector3(), _axis = new THREE.Vector3(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let ps = 0, lastT = null, curShift = 0, mouseX = 0, mouseY = 0, mx = 0, my = 0, first = true;
 
+// positions des sections mises en cache : aucune mesure de la page pendant le défilement (plus fluide)
+let secTops = [], secHeights = [];
+function measureSections() {
+  secTops = order.map(o => o.el.getBoundingClientRect().top + window.scrollY);
+  secHeights = order.map(o => Math.max(o.el.offsetHeight, 1));
+}
+measureSections();
+window.addEventListener('load', measureSections);
+if ('ResizeObserver' in window) new ResizeObserver(() => { measureSections(); idleFrames = 0; }).observe(document.body);
 function sectionProgress() {
   // position de défilement exprimée en « numéro de section » (0 = accueil, 1 = club…)
-  const mid = window.innerHeight * 0.5;
+  const mid = window.scrollY + window.innerHeight * 0.5;
   for (let i = 0; i < order.length; i++) {
-    const r = order[i].el.getBoundingClientRect();
-    if (r.top <= mid && r.bottom > mid) return i + clamp((mid - r.top) / Math.max(r.height, 1), 0, 1) - 0.5;
+    if (secTops[i] <= mid && secTops[i] + secHeights[i] > mid) return i + clamp((mid - secTops[i]) / secHeights[i], 0, 1) - 0.5;
   }
-  const r0 = order[0].el.getBoundingClientRect();
-  return r0.top > mid ? -0.5 : order.length - 0.5;
+  return mid < secTops[0] ? -0.5 : order.length - 0.5;
 }
 
 let idleFrames = 0, perfSum = 0, perfN = 0, lastAdjust = 0;
@@ -356,7 +363,7 @@ function frame(time) {
   if (!capturing && document.body.classList.contains('intro-open')) return;
   const p = clamp(sectionProgress(), 0, order.length - 1);
   // avancement lissé : tout suit le défilement avec de l'inertie, sans à-coups
-  ps = (first || reduced) ? p : ps + (p - ps) * (1 - Math.exp(-dt * 5.5));
+  ps = (first || reduced) ? p : ps + (p - ps) * (1 - Math.exp(-dt * 7));
   const tall = window.innerWidth < window.innerHeight;
   const rail = tall ? rails.tall : rails.wide;
   const i = Math.floor(ps), f = ps - i;
@@ -381,10 +388,16 @@ function frame(time) {
   sun.position.set(Math.cos(ang) * 22 * Math.cos(el), Math.sin(el) * 26, Math.sin(ang) * 22 * Math.cos(el));
   sun.target.position.set(0, 0, 0);
 
-  // les joueurs : déplacement latéral vers la prochaine frappe, puis le coup
+  // la balle d'abord (les joueurs la suivent du regard)
   if (players) {
+    ball.visible = true;
+    _prev.copy(ball.position);
+    ballAt(ps, ball.position);
+    const ddx = ball.position.x - _prev.x, ddz = ball.position.z - _prev.z, d = Math.hypot(ddx, ddz);
+    if (!first && d > 1e-5 && d < 3) { _axis.set(ddz / d, 0, -ddx / d); ball.rotateOnWorldAxis(_axis, d / ballR * 0.9); }
+    // les joueurs : déplacement latéral vers la prochaine frappe, petit saut d'appel quand l'autre frappe, puis le coup
     for (const who of ['far', 'near']) {
-      const pl = players[who];
+      const pl = players[who], other = who === 'far' ? 'near' : 'far';
       const x = playerX(who, ps);
       const last = players.lastX[who] === null ? x : players.lastX[who];
       const dx = x - last; players.lastX[who] = x;
@@ -392,13 +405,10 @@ function frame(time) {
       players.move[who] += (clamp(speed * 0.6, 0, 1) - players.move[who]) * (first ? 1 : 0.15);
       players.phase[who] += Math.abs(dx) * 5.5;
       pl.root.position.x = x;
-      pl.apply(ps - nearestHit(who, ps).u, players.move[who], players.phase[who]);
+      const od = ps - nearestHit(other, ps).u;
+      const split = Math.exp(-Math.pow((od - 0.03) / 0.05, 2));
+      pl.apply(ps - nearestHit(who, ps).u, players.move[who], players.phase[who], ball.position, split);
     }
-    ball.visible = true;
-    _prev.copy(ball.position);
-    ballAt(ps, ball.position);
-    const ddx = ball.position.x - _prev.x, ddz = ball.position.z - _prev.z, d = Math.hypot(ddx, ddz);
-    if (!first && d > 1e-5 && d < 3) { _axis.set(ddz / d, 0, -ddx / d); ball.rotateOnWorldAxis(_axis, d / ballR * 0.9); }
   } else ball.visible = false;
   const wasFirst = first;
   first = false;

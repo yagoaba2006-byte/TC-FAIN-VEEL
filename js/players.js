@@ -55,23 +55,85 @@ function swingPose(d, out) {
   return mix(P.follow, P.ready, smooth((d - 0.17) / 0.43), out);
 }
 
-/* ---------- La raquette tenue en main ---------- */
-function makeRacket() {
+/* ---------- La raquette tenue en main ----------
+   Proportions d'une vraie raquette (68,5 cm, tamis ~ 27 x 33 cm) : cadre profilé,
+   gorge ouverte, cordage serré, grip avec surgrip blanc et capuchon.
+   L'origine du groupe est dans la paume ; le manche descend, le tamis monte. */
+function stringTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 320;
+  const x = c.getContext('2d');
+  x.clearRect(0, 0, 256, 320); x.strokeStyle = '#fff';
+  x.lineWidth = 2.6;
+  for (let i = 0; i < 16; i++) { const px = 8 + i * (240 / 15); x.beginPath(); x.moveTo(px, 0); x.lineTo(px, 320); x.stroke(); }   // 16 montants
+  x.lineWidth = 2.2;
+  for (let j = 0; j < 19; j++) { const py = 8 + j * (304 / 18); x.beginPath(); x.moveTo(0, py); x.lineTo(256, py); x.stroke(); }    // 19 travers
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+  return t;
+}
+const STRINGS = typeof document !== 'undefined' ? stringTexture() : null;
+function ovalPath(path, rx, ry, cy, ccw) {
+  // ovale de raquette : un peu plus large en haut qu'en bas
+  const N = 64;
+  for (let i = 0; i <= N; i++) {
+    const a = (ccw ? -1 : 1) * i / N * Math.PI * 2;
+    const sy = Math.sin(a), w = rx * (1 + 0.08 * sy);
+    const px = Math.cos(a) * w, py = cy + sy * ry;
+    if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
+  }
+}
+function makeRacket(colors) {
   const g = new THREE.Group();
-  const frame = new THREE.MeshStandardMaterial({ color: '#1d1d1f', roughness: 0.4, metalness: 0.1 });
-  const head = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.009, 10, 48), frame);
-  head.scale.set(0.82, 1.08, 1); head.position.y = 0.5; g.add(head);
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 3;
-  for (let i = 4; i < 128; i += 10) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 128); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(128, i); x.stroke(); }
-  const strings = new THREE.Mesh(new THREE.CircleGeometry(0.12, 40), new THREE.MeshStandardMaterial({ color: '#f2f2f2', alphaMap: new THREE.CanvasTexture(c), alphaTest: 0.5, side: THREE.DoubleSide }));
-  strings.scale.set(0.82, 1.08, 1); strings.position.y = 0.5; g.add(strings);
-  const throat = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), frame);
-  [-1, 1].forEach(s => { const t = throat.clone(); t.position.set(s * 0.04, 0.3, 0); t.rotation.z = s * 0.33; g.add(t); });
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.24, 8), frame);
-  handle.position.y = 0.12; g.add(handle);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.head = head;
+  const frame = new THREE.MeshStandardMaterial({ color: colors.frame, roughness: 0.32, metalness: 0.15 });
+  const accent = new THREE.MeshStandardMaterial({ color: colors.accent, roughness: 0.35, metalness: 0.1 });
+  const grip = new THREE.MeshStandardMaterial({ color: colors.grip, roughness: 0.85 });
+  const HC = 0.42;                                    // centre du tamis, au-dessus de la paume
+  const RX = 0.128, RY = 0.162, T = 0.011;            // demi-largeur, demi-hauteur, épaisseur du cadre
+  // cadre : un anneau ovale extrudé, avec un léger biseau
+  const outer = new THREE.Shape(); ovalPath(outer, RX + T, RY + T, 0, false);
+  const hole = new THREE.Path(); ovalPath(hole, RX, RY, 0, true); outer.holes.push(hole);
+  const ringGeo = new THREE.ExtrudeGeometry(outer, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.002, bevelSegments: 2, curveSegments: 64 });
+  ringGeo.translate(0, 0, -0.009);
+  const ring = new THREE.Mesh(ringGeo, frame); ring.position.y = HC; g.add(ring);
+  // bande de couleur le long du cadre (comme sur les vraies raquettes)
+  const stripeShape = new THREE.Shape(); ovalPath(stripeShape, RX + T + 0.0005, RY + T + 0.0005, 0, false);
+  const stripeHole = new THREE.Path(); ovalPath(stripeHole, RX + T - 0.003, RY + T - 0.003, 0, true); stripeShape.holes.push(stripeHole);
+  const stripeGeo = new THREE.ExtrudeGeometry(stripeShape, { depth: 0.006, bevelEnabled: false, curveSegments: 64 }); stripeGeo.translate(0, 0, -0.003);
+  const stripe = new THREE.Mesh(stripeGeo, accent); stripe.position.y = HC; g.add(stripe);
+  // cordage
+  const strings = new THREE.Mesh(new THREE.PlaneGeometry(RX * 2.1, RY * 2.05), new THREE.MeshStandardMaterial({ color: '#f6f6f2', alphaMap: STRINGS, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6 }));
+  const clip = new THREE.Shape(); ovalPath(clip, RX, RY, 0, false);
+  strings.geometry = new THREE.ShapeGeometry(clip, 48);
+  const uv = strings.geometry.attributes.uv, pos = strings.geometry.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / (RX * 2.2) + 0.5, pos.getY(i) / (RY * 2) + 0.5);
+  strings.position.y = HC; g.add(strings);
+  // antivibrateur orange
+  const damp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.014, 0.012), new THREE.MeshStandardMaterial({ color: '#d96b29', roughness: 0.5 }));
+  damp.position.set(0, HC - RY + 0.02, 0); g.add(damp);
+  // gorge ouverte : deux bras qui rejoignent le manche, et un pont sous le tamis
+  const tube = (a, b, r, mat) => {
+    const d = new THREE.Vector3().subVectors(b, a);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, d.length(), 12), mat);
+    m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    g.add(m); return m;
+  };
+  const base = HC - RY - T * 0.5;
+  tube(new THREE.Vector3(-0.072, base + 0.03, 0), new THREE.Vector3(-0.012, 0.11, 0), 0.0085, frame);
+  tube(new THREE.Vector3(0.072, base + 0.03, 0), new THREE.Vector3(0.012, 0.11, 0), 0.0085, frame);
+  tube(new THREE.Vector3(-0.066, base + 0.012, 0), new THREE.Vector3(0.066, base + 0.012, 0), 0.0065, frame);
+  // cœur du manche (sous le grip) et grip octogonal avec surgrip
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.05, 8), frame); shaft.position.y = 0.09; g.add(shaft);
+  const gripTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 256); x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 3;
+    for (let y = -64; y < 320; y += 22) { x.beginPath(); x.moveTo(0, y); x.lineTo(64, y + 26); x.stroke(); }   // enroulement en spirale
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  })();
+  grip.map = gripTex;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.0165, 0.18, 8), grip); handle.position.y = -0.025; g.add(handle);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.017, 0.014, 8), accent); cap.position.y = -0.121; g.add(cap);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  const center = new THREE.Object3D(); center.position.y = HC; g.add(center);
+  g.userData.head = center;
   return g;
 }
 
@@ -102,7 +164,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class Player {
-  constructor(facing, template) {
+  constructor(facing, template, racketColors) {
     this.root = new THREE.Group();
     this.body = cloneSkinned(template);
     this.root.add(this.body);
@@ -117,7 +179,7 @@ export class Player {
     this.b.Hips.getWorldPosition(_a); this.hipH = _a.y;
     this.b.Hips.getWorldScale(_s); this.unit = 1 / _s.y; // mètres -> unités du squelette
     this.b.LeftToeBase.getWorldPosition(_b); this.toeH = _b.y;  // hauteur de l'orteil au repos
-    this.racket = makeRacket();
+    this.racket = makeRacket(racketColors || { frame: '#1d1d1f', accent: '#d96b29', grip: '#f4f4f0' });
     this.root.add(this.racket);
   }
 
@@ -145,7 +207,7 @@ export class Player {
   }
 
   /* pose : d = écart avec la prochaine (ou dernière) frappe ; move = vitesse latérale */
-  apply(d, move, stepPhase) {
+  apply(d, move, stepPhase, lookAt, split) {
     const P = swingPose(d, this.pose), b = this.b;
     for (const [bone, r] of this.rest) { bone.quaternion.copy(r.q); bone.position.copy(r.p); }
     this.root.updateMatrixWorld(true);
@@ -156,6 +218,8 @@ export class Player {
     const T = v => v.clone().applyQuaternion(yawQ).applyQuaternion(rq);  // repère buste -> monde
 
     // bassin : il descend avec la flexion et pivote un peu
+    // petit saut d'appel (split-step) quand l'adversaire frappe, rebond des pas chassés
+    const hop = split ? split * 0.07 : 0;
     b.Hips.position.y = this.rest.get(b.Hips).p.y - P.crouch * 0.16 * this.unit + Math.abs(Math.sin(stepPhase)) * move * 0.04 * this.unit;
     this.turn(b.Hips, UP, P.hipYaw);
     // jambes : genoux fléchis, pas chassés quand il se déplace
@@ -173,8 +237,13 @@ export class Player {
     this.turn(b.Spine1, W(UP), (P.yaw - P.hipYaw) * 0.5);
     this.turn(b.Spine2, W(UP), (P.yaw - P.hipYaw) * 0.5);
     this.aim(b.Neck, b.Head, W(V(0, 1, -0.05)));
-    // la tête regarde devant (vers la balle), en compensant la rotation du buste
-    this.turn(b.Head, W(UP), -P.yaw * 0.75);
+    // la tête suit la balle (dans la limite de ce qu'un cou peut tourner)
+    if (lookAt) {
+      b.Head.getWorldPosition(_a);
+      _d.subVectors(lookAt, _a); const fw = W(new THREE.Vector3(0, 0, 1));
+      const ang = Math.atan2(_d.x * fw.z - _d.z * fw.x, _d.x * fw.x + _d.z * fw.z);   // angle entre l'avant du joueur et la balle
+      this.turn(b.Head, W(UP), clamp(-ang - P.yaw, -1.1, 1.1) * 0.85);
+    } else this.turn(b.Head, W(UP), -P.yaw * 0.75);
     // bras
     this.aim(b.RightArm, b.RightForeArm, T(P.ra));
     this.aim(b.RightForeArm, b.RightHand, T(P.rf));
@@ -184,7 +253,7 @@ export class Player {
     this.body.updateMatrixWorld(true);
     b.LeftToeBase.getWorldPosition(_a); b.RightToeBase.getWorldPosition(_b);
     const low = Math.min(_a.y, _b.y) - this.root.position.y;
-    b.Hips.position.y += (this.toeH - low) * this.unit;
+    b.Hips.position.y += (this.toeH - low + hop) * this.unit;
     this.body.updateMatrixWorld(true);
     // raquette : manche dans la main, tamis dans la direction de la pose
     b.RightHand.getWorldPosition(_a); b.RightForeArm.getWorldPosition(_b);
