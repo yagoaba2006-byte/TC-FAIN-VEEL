@@ -8,6 +8,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { loadPlayerModel, Player } from './players.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+import { buildSite } from './site.js';
 
 const canvas = document.getElementById('scene');
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,14 +40,14 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
 
-const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 700);
 
 /* ---------- Lumières : une lumière principale qui tourne, et une douce ---------- */
 scene.add(new THREE.HemisphereLight('#ffffff', '#dedcd6', 0.8));
 const sun = new THREE.DirectionalLight('#ffffff', 3.9);
 sun.castShadow = true;
 sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 110 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.02;
 sun.shadow.radius = small ? 3 : 4;
@@ -55,15 +56,20 @@ scene.add(sun, sun.target);
 /* ---------- Matières ---------- */
 const matte = (c = '#f4f4f2') => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0 });
 const floorMat = matte('#f9f9f8');
+// le sol est repoussé un peu en profondeur : la vue satellite posée juste dessus ne scintille pas au loin
+Object.assign(floorMat, { polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });
 const slabMat = matte('#ebebe8');
 const clayMat = matte('#d96b29');   // terre battue, orange du logo
 const lineMat = matte('#ffffff');
 
 /* ---------- Le sol infini ---------- */
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), floorMat);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), floorMat);
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
+
+/* ---------- Le vrai lieu : la vue satellite au sol et la salle couverte ---------- */
+const SITE = buildSite(scene);
 
 /* ---------- Le court (dimensions réelles, en mètres) ---------- */
 const court = new THREE.Group();
@@ -155,6 +161,38 @@ const postMat = new THREE.MeshStandardMaterial({ color: '#1f3b2c', roughness: 0.
   const crank = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.16), postMat);
   crank.position.set(s * netW / 2, G0 + 0.85, 0.09); crank.castShadow = true; court.add(crank);
 });
+
+/* ---------- Le deuxième court extérieur, juste à côté (comme sur place) ---------- */
+const court2 = court.clone(true);
+court2.position.x = 21;
+scene.add(court2);
+// grillage autour des deux courts : poteaux, lisse haute et un treillis très léger
+{
+  const fence = new THREE.Group(), x0 = -9.2, x1 = 30.2, z0 = -17.2, z1 = 17.2, FH = 2.6;
+  const fMat = new THREE.MeshStandardMaterial({ color: '#1f3b2c', roughness: 0.5, metalness: 0.3 });
+  const meshMat = new THREE.MeshBasicMaterial({ color: '#1f3b2c', transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide });
+  const side = (ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 3), ang = Math.atan2(bx - ax, bz - az);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, p = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, FH, 8), fMat);
+      p.position.set(ax + (bx - ax) * t, FH / 2, az + (bz - az) * t); p.castShadow = true; fence.add(p);
+    }
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 8), fMat);
+    rail.rotation.set(Math.PI / 2, 0, 0); rail.rotation.order = 'YXZ'; rail.rotation.y = ang;
+    rail.position.set((ax + bx) / 2, FH, (az + bz) / 2); fence.add(rail);
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(len, FH), meshMat);
+    net.rotation.y = ang + Math.PI / 2; net.position.set((ax + bx) / 2, FH / 2, (az + bz) / 2); fence.add(net);
+  };
+  // seuls les côtés du fond et de droite : les deux autres resteraient pile devant la caméra (accueil, tableau d'affichage)
+  side(x0, z0, x1, z0); side(x1, z0, x1, z1);
+  // les mâts d'éclairage (les courts sont éclairés le soir)
+  [[x0 - 0.4, z0 - 0.4], [x1 + 0.4, z0 - 0.4], [x1 + 0.4, 0], [x1 + 0.4, z1 + 0.4], [10.5, z0 - 0.4]].forEach(([x, z]) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 9, 10), fMat); m.position.set(x, 4.5, z); m.castShadow = true; fence.add(m);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.45), matte('#f4f4f2')); lamp.position.set(x, 9.05, z);
+    lamp.lookAt(x < 0 ? 0 : x > 21 ? 21 : 10.5, 0, 0); lamp.castShadow = true; fence.add(lamp);
+  });
+  scene.add(fence);
+}
 
 /* ---------- Jeux d'ombres : le feuillage d'un grand arbre hors champ ----------
    Une ramure invisible au-dessus d'un côté du court : seule son ombre se voit,
@@ -400,7 +438,7 @@ const UP = new THREE.Vector3(0, 1, 0);
    shift : décale la scène sur le côté pour laisser la place aux textes. */
 const views = {
   accueil: { pos: V(-8, 3, 21),     look: V(1, 3.3, 4),    tall: [V(1.5, 4.2, 22), V(0, 3.4, 2)],    shift: 0 },
-  club:    { pos: V(-17, 12, 17),   look: V(1, -1.5, 0),   tall: [V(-12, 21, 21), V(1, 6.5, -1)],    shift: 0 },
+  club:    { pos: V(-128, 125, -66), look: V(-26, 0, 74), tall: [V(40, 175, -78), V(-22, 0, 70)],    shift: 0.22 },
   jouer:   { pos: V(7, 7, 22),      look: V(-1.5, 0.6, -1),  tall: [V(-1, 10, 29), V(0.5, 3.6, 0)],      shift: 0 },
   agenda:  { pos: V(-0.24, 1.8, -0.19), look: V(-13.86, 3.6, -7.15), tall: [V(4.86, 1.9, 3.85), V(-12.0, 3.1, -9.5)], shift: 0 },
   contact: { pos: V(0.13, 1.8, -1.56), look: V(-13.64, 3.6, -6.99), tall: [V(5.1, 1.9, 2.7), V(-12.0, 3.1, -9.5)], shift: 0 }
@@ -479,6 +517,7 @@ function measureSections() {
 }
 measureSections();
 window.addEventListener('load', measureSections);
+window.addEventListener('tcfv-redraw', () => { idleFrames = 0; });
 if ('ResizeObserver' in window) new ResizeObserver(() => { measureSections(); idleFrames = 0; }).observe(document.body);
 function sectionProgress() {
   // position de défilement exprimée en « numéro de section » (0 = accueil, 1 = club…)
@@ -495,9 +534,8 @@ function sectionProgress() {
    Elle n'apparaît que quand sa section est à l'écran. */
 const tagEls = [...document.querySelectorAll('.tag[data-anchor]')].map(el => ({ el, anchor: el.dataset.anchor, section: el.closest('section') ? el.closest('section').id : '' }));
 const ANCHORS = {
-  'courts-ext': () => (window.innerWidth < window.innerHeight ? V(-1.2, 0.1, 4.5) : V(-3.6, 0.1, 8.6)),
-  'salle': () => V(3.2, 0.1, -9.5),
-  'club-house': () => (window.innerWidth < window.innerHeight ? V(2.6, 0.1, 10.5) : V(6.4, 0.1, 5.5)),
+  'courts-ext': () => V(10.5, 0.1, -4),
+  'salle': () => SITE.hallCenter.clone().setY(9),
   'filet': () => V(-3.6, 1.05, 0),
   'joueur-proche': () => players ? players.near.b.Head.getWorldPosition(new THREE.Vector3()).add(V(0, 0.35, 0)) : null,
   'joueur-fond': () => players ? players.far.b.Head.getWorldPosition(new THREE.Vector3()).add(V(0, 0.35, 0)) : null
@@ -527,18 +565,23 @@ function placeTags() {
     // on essaie les quatre positions de la plaque, en commençant par la plus naturelle,
     // et on garde la première qui reste dans l'écran sans chevaucher une autre étiquette
     const prefLeft = x > w * 0.6, prefDown = y < h * 0.4;
-    const tries = [[prefLeft, prefDown], [prefLeft, !prefDown], [!prefLeft, prefDown], [!prefLeft, !prefDown]];
+    const base = [[prefLeft, prefDown], [prefLeft, !prefDown], [!prefLeft, prefDown], [!prefLeft, !prefDown]];
+    const tries = [...base.map(t => [...t, 1]), ...base.map(t => [...t, 2.2]), ...base.map(t => [...t, 3.4])];   // puis, si tout est pris, une ligne plus longue
     let best = null;
-    for (const [L, D] of tries) {
-      const rx = L ? x - ox - cw : x + ox, ry = D ? y + oy : y - oy - ch;
+    for (const [L, D, k] of tries) {
+      const rx = L ? x - ox * k - cw : x + ox * k, ry = D ? y + oy * k : y - oy * k - ch;
       const r = { x0: rx - 6, y0: ry - 6, x1: rx + cw + 6, y1: ry + ch + 6 };
       const inside = r.x0 >= 0 && r.x1 <= w && r.y0 >= top - 10 && r.y1 <= h;
       const free = placed.every(q => r.x1 < q.x0 || r.x0 > q.x1 || r.y1 < q.y0 || r.y0 > q.y1);
-      if (inside && free) { best = { L, D, r }; break; }
-      if (!best && inside) best = { L, D, r, fallback: true };
+      if (inside && free) { best = { L, D, r, k }; break; }
+      if (inside) {   // sinon on garde la position qui chevauche le moins
+        const over = placed.reduce((a, q) => a + Math.max(0, Math.min(r.x1, q.x1) - Math.max(r.x0, q.x0)) * Math.max(0, Math.min(r.y1, q.y1) - Math.max(r.y0, q.y0)), 0);
+        if (!best || over < best.over) best = { L, D, r, k, over };
+      }
     }
     if (!best) { const rx = prefLeft ? x - ox - cw : x + ox, ry = prefDown ? y + oy : y - oy - ch; best = { L: prefLeft, D: prefDown, r: { x0: rx, y0: ry, x1: rx + cw, y1: ry + ch } }; }
     placed.push(best.r);
+    t.el.style.setProperty('--k', best.k || 1);
     t.el.classList.toggle('tag--left', best.L);
     t.el.classList.toggle('tag--down', best.D);
     t.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
@@ -587,6 +630,11 @@ function frame(time) {
   curShift = first ? sh : curShift + (sh - curShift) * (1 - Math.exp(-dt * 6));
   const w = window.innerWidth, h = window.innerHeight;
   camera.setViewOffset(w, h, -curShift * w * 0.28, 0, w, h);
+
+  // vue d'ensemble du lieu : le brouillard s'éloigne pour laisser voir la salle couverte au loin
+  const wide = smooth(clamp(1 - Math.abs(ps - 1) * 1.25, 0, 1));
+  scene.fog.near = 22 + wide * 150; scene.fog.far = 80 + wide * 330;
+  SITE.setSatellite(smooth(clamp(1 - Math.abs(ps - 1) * 1.6, 0, 1)));
 
   // la lumière tourne avec le défilement : les ombres glissent sur le court
   const ang = 0.9 + ps * 0.6, el = 0.74 - 0.1 * Math.sin(ps * 0.9);   // soleil assez bas : ombres longues

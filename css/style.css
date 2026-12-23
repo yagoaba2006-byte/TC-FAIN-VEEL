@@ -116,20 +116,22 @@ body.is-intro .hero__content > * { animation: none; opacity: 0; }
 .tag { position: fixed; left: 0; top: 0; z-index: 2; opacity: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; }
 .tag::before { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%;
   background: var(--orange); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(14,42,32,.35); }
-.tag::after { content: ""; position: absolute; left: 0; top: 0; width: 70px; height: 1.5px; background: #fff;
+.tag::after { content: ""; position: absolute; left: 0; top: 0; width: calc(70px * var(--k, 1)); height: 1.5px; background: #fff;
   box-shadow: 0 0 0 .5px rgba(14,42,32,.35); transform-origin: 0 0; transform: rotate(-38deg); }
-.tag__card { position: absolute; left: 55px; bottom: 43px; width: max-content; max-width: min(250px, 52vw);
+.tag__card { position: absolute; left: calc(55px * var(--k, 1)); bottom: calc(43px * var(--k, 1)); width: max-content; max-width: min(250px, 52vw);
   background: #fff; border-radius: 3px; overflow: hidden;
   box-shadow: 0 1px 0 rgba(14,42,32,.06), 0 14px 30px -14px rgba(14,42,32,.45); }
 .tag__card img { display: block; width: 100%; max-width: none; height: 96px; object-fit: cover; }
 .tag__card p { padding: 9px 13px 11px; font-size: .88rem; line-height: 1.35; color: var(--gris); border-left: 3px solid var(--orange); }
 .tag__card p strong { display: block; color: var(--ink); font-weight: 760; font-stretch: 116%; font-size: 1.08rem; line-height: 1.2; margin-bottom: 2px; }
 .tag:has(img) .tag__card { width: 230px; }
+.tag__pics { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.tag:has(.tag__pics) .tag__card { width: 270px; }
 .tag--left::after { transform: rotate(-142deg); }
-.tag--left .tag__card { left: auto; right: 55px; }
+.tag--left .tag__card { left: auto; right: calc(55px * var(--k, 1)); }
 .tag--down::after { transform: rotate(38deg); }
 .tag--down.tag--left::after { transform: rotate(142deg); }
-.tag--down .tag__card { bottom: auto; top: 43px; }
+.tag--down .tag__card { bottom: auto; top: calc(43px * var(--k, 1)); }
 
 /* agenda et contact : le texte est sur le tableau d'affichage ; ici, seulement pour Google et les lecteurs d'écran */
 .has-3d .board-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -139,12 +141,12 @@ body.is-intro .hero__content > * { animation: none; opacity: 0; }
 
 @media (max-width: 700px) {
   .stage { top: 76px; width: calc(100% - 36px); padding-top: 4vh; }
-  .tag::after { width: 50px; }
-  .tag__card { left: 40px; bottom: 31px; max-width: 44vw; }
-  .tag--left .tag__card { right: 40px; left: auto; }
-  .tag--down .tag__card { bottom: auto; top: 31px; }
+  .tag::after { width: calc(50px * var(--k, 1)); }
+  .tag__card { left: calc(40px * var(--k, 1)); bottom: calc(31px * var(--k, 1)); max-width: 44vw; }
+  .tag--left .tag__card { right: calc(40px * var(--k, 1)); left: auto; }
+  .tag--down .tag__card { bottom: auto; top: calc(31px * var(--k, 1)); }
   .tag:has(img) .tag__card { width: auto; }
-  .tag__card img { display: none; }   /* sur téléphone, les étiquettes restent légères */
+  .tag__card img, .tag__pics { display: none; }   /* sur téléphone, les étiquettes restent légères */
   .tag__card p { padding: 7px 10px 8px; font-size: .8rem; }
   .tag__card p strong { font-size: .95rem; }
 }
@@ -192,3 +194,7 @@ html:not(.intro-first) .intro:not(.is-playing):not(.is-white) { display: none; }
   .hero__logo, .hero__tagline, .hero__actions { animation: none; }
   html { scroll-behavior: auto; }
 }
+
+/* crédit de la vue aérienne (section Le club) */
+.credit { margin-top: 10px; font-size: .72rem; color: var(--clair); }
+.no-3d .credit { display: none; }
