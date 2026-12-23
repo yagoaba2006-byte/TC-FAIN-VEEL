@@ -34,7 +34,7 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
 
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var seen = false;
-  try { seen = sessionStorage.getItem('tcfv-intro') === 'vue'; } catch (e) {}
+  seen = !!window.__tcfvReload;   // page rechargée : pas d'intro ; arrivée sur le site : intro
 
   function open() {
     intro.hidden = false;
@@ -81,7 +81,6 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
 
   // fin de la vidéo (déjà blanche) : l'intro s'efface, le logo puis le reste apparaissent
   function finish() {
-    try { sessionStorage.setItem('tcfv-intro', 'vue'); } catch (e) {}
     if (sound) sound.hidden = true;
     intro.classList.add('is-white');
     window.scrollTo(0, 0);
@@ -106,7 +105,7 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !intro.hidden) finish(); });
   if (replay) replay.addEventListener('click', function () { window.scrollTo(0, 0); open(); });
 
-  if (!seen && !reduced) open();
+  if (!seen) open();   // l'intro fait partie du site : elle se joue à chaque arrivée, pour tout le monde
   else { intro.hidden = true; document.documentElement.classList.remove('intro-first'); }
 })();
 

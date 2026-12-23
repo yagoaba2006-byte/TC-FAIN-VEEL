@@ -19,8 +19,9 @@
   <meta property="og:locale" content="fr_FR">
 
   <script>
-    // première visite : l'intro s'affiche tout de suite (avant même le chargement des scripts)
-    try { if (sessionStorage.getItem('tcfv-intro') !== 'vue' && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro-first'); } catch (e) {}
+    // l'intro se joue à chaque arrivée sur le site, mais pas quand on recharge la page
+    window.__tcfvReload = (function () { try { var n = performance.getEntriesByType('navigation')[0]; return n ? (n.type === 'reload' || n.type === 'back_forward') : (performance.navigation && performance.navigation.type !== 0); } catch (e) { return false; } })();
+    if (!window.__tcfvReload) document.documentElement.classList.add('intro-first');
   </script>
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/style.css">
