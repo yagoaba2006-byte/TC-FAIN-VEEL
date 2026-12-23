@@ -10,7 +10,7 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
 }
 
 /* ---------- Intro vidéo ----------
-   Le visiteur clique sur « Entrer sur le site » : la vidéo se lance avec le son.
+   La vidéo se lance toute seule à l'ouverture de la page, avec le son si le navigateur l'autorise.
    Elle contient tout : le service, la balle qui fissure la vitre, puis la vitre qui
    s'effondre vers le bas (rendu Adobe Firefly) jusqu'à la salle blanche.
    La vidéo finit sur du blanc : on enchaîne sur le site, le logo apparaît,
@@ -19,6 +19,7 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
   var intro = document.getElementById('intro');
   var video = document.getElementById('introVideo');
   var skip = document.getElementById('introSkip');
+  var sound = document.getElementById('introSound');
   var replay = document.getElementById('replayIntro');
   var header = document.querySelector('.header');
   var heroItems = document.querySelectorAll('.hero__content > *');
@@ -45,13 +46,16 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
   }
 
   // l'animation se lance toute seule : avec le son si le navigateur l'autorise,
-  // sinon sans le son (les navigateurs bloquent le son tant qu'on n'a pas cliqué)
+  // sinon sans le son (les navigateurs bloquent le son tant qu'on n'a pas cliqué),
+  // et le bouton « Activer le son » apparaît alors en bas à gauche
   function play() {
     intro.classList.add('is-playing');
     video.muted = false;
+    if (sound) sound.hidden = true;
     var p = video.play();
     if (p && p.catch) p.catch(function () {
       video.muted = true;
+      if (sound) sound.hidden = false;
       var p2 = video.play();
       if (p2 && p2.catch) p2.catch(waitForTouch);
     });
@@ -60,9 +64,10 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
   // Si le téléphone refuse toute lecture automatique (mode économie d'énergie sur iPhone…),
   // l'intro reste affichée et démarre au premier toucher, n'importe où sur l'écran (avec le son).
   function waitForTouch() {
+    if (sound) sound.hidden = true;
     intro.classList.add('is-waiting');
     function go(e) {
-      if (e && e.target === skip) return;
+      if (e && e.target && e.target.closest && e.target.closest('#introSkip')) return;
       intro.removeEventListener('pointerdown', go);
       intro.removeEventListener('keydown', go);
       intro.classList.remove('is-waiting');
@@ -77,6 +82,7 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
   // fin de la vidéo (déjà blanche) : l'intro s'efface, le logo puis le reste apparaissent
   function finish() {
     try { sessionStorage.setItem('tcfv-intro', 'vue'); } catch (e) {}
+    if (sound) sound.hidden = true;
     intro.classList.add('is-white');
     window.scrollTo(0, 0);
     setTimeout(function () {
@@ -87,6 +93,13 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
       setTimeout(function () { intro.hidden = true; video.pause(); }, 700);
     }, 250);
   }
+
+  // un clic du visiteur suffit au navigateur pour autoriser le son
+  if (sound) sound.addEventListener('click', function () {
+    video.muted = false;
+    video.play();
+    sound.hidden = true;
+  });
 
   video.addEventListener('ended', finish);
   skip.addEventListener('click', finish);

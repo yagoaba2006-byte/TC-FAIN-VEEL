@@ -193,12 +193,23 @@ html:not(.intro-first) .intro:not(.is-playing):not(.is-white) { display: none; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 .intro__video { width: 100%; height: 100%; object-fit: cover; }
 .intro__skip { position: absolute; right: 20px; bottom: 20px; padding: 10px 18px; border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.5); font: 600 .95rem var(--corps); cursor: pointer; }
+/* Bouton « Activer le son » : il n'apparaît que si le navigateur a bloqué le son de la vidéo */
+.intro__sound { position: absolute; left: 20px; bottom: 20px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px 10px 14px; border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.5); font: 600 .95rem var(--corps); cursor: pointer; }
+.intro__sound[hidden] { display: none; }
+.intro__sound:hover { background: rgba(0,0,0,.65); }
+.intro__sound-icon { width: 20px; height: 20px; flex: none; }
+.intro__sound-icon path { fill: currentColor; }
+.intro__sound-icon .intro__wave { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+@media (max-width: 430px) {
+  .intro__sound { padding: 10px; }
+  .intro__sound-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 .intro.is-white { background: #fff; }
 .intro__hint { display: none; position: absolute; left: 50%; bottom: 14vh; transform: translateX(-50%); margin: 0; padding: 10px 20px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: 600 .95rem var(--corps); letter-spacing: .02em; backdrop-filter: blur(6px); animation: pulse 1.6s ease-in-out infinite; }
 .intro.is-waiting .intro__hint { display: block; }
 .intro.is-waiting { cursor: pointer; }
 @keyframes pulse { 50% { opacity: .45; } }
-.intro.is-white .intro__video, .intro.is-white .intro__skip { opacity: 0; transition: opacity .25s; }
+.intro.is-white .intro__video, .intro.is-white .intro__skip, .intro.is-white .intro__sound { opacity: 0; transition: opacity .25s; }
 body.is-intro .hero__content > *, body.is-intro .hero__scroll { animation: none; opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
