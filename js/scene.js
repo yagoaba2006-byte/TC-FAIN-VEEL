@@ -7,6 +7,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { loadPlayerModel, Player } from './players.js';
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 
 const canvas = document.getElementById('scene');
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -225,16 +226,53 @@ court.add(chair);
 /* ---------- Le tableau d'affichage du stade ----------
    Il se dresse derrière le fond du court. Son écran affiche l'agenda puis le contact,
    ligne par ligne, comme un vrai tableau de stade. */
-const BW = 8, BH = 3.6;
-const boardCanvas = document.createElement('canvas'); boardCanvas.width = 2048; boardCanvas.height = Math.round(2048 * BH / BW);
+const BW = 8, BH = 3.6, BY = 2.35;             // écran : 8 m x 3,6 m, bas de l'écran à 2,35 m
+const boardCanvas = document.createElement('canvas'); boardCanvas.width = 2304; boardCanvas.height = Math.round(2304 * BH / BW);
 const boardTex = new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace = THREE.SRGBColorSpace; boardTex.anisotropy = 8;
+boardTex.generateMipmaps = true; boardTex.minFilter = THREE.LinearMipmapLinearFilter;
 const board = new THREE.Group();
 {
-  const metal = new THREE.MeshStandardMaterial({ color: '#16241e', roughness: 0.5, metalness: 0.4 });
-  [-1, 1].forEach(sx => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.3, 0.22), metal); post.position.set(sx * 3.1, 1.15, 0); post.castShadow = true; board.add(post); });
-  const frameBox = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.3, BH + 0.3, 0.32), metal); frameBox.position.y = 2.2 + BH / 2; frameBox.castShadow = true; board.add(frameBox);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: boardTex, toneMapped: false }));
-  screen.position.set(0, 2.2 + BH / 2, 0.17); board.add(screen);
+  const P = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; board.add(m); return m; };
+  const steel = new THREE.MeshStandardMaterial({ color: '#1c2120', roughness: 0.34, metalness: 0.75, envMapIntensity: 1.2 });
+  const black = new THREE.MeshStandardMaterial({ color: '#060807', roughness: 0.8 });
+  const green = new THREE.MeshStandardMaterial({ color: '#04815f', roughness: 0.45, metalness: 0.2 });
+  const orange = new THREE.MeshStandardMaterial({ color: '#d2602a', roughness: 0.45, metalness: 0.2 });
+  const concrete = new THREE.MeshStandardMaterial({ color: '#d9d8d3', roughness: 0.95 });
+  const cy = BY + BH / 2;
+  // caisson du tableau : arêtes arrondies, métal sombre qui accroche la lumière
+  P(new RoundedBoxGeometry(BW + 0.56, BH + 0.56, 0.46, 4, 0.07), steel, 0, cy, -0.05);
+  P(new THREE.BoxGeometry(BW + 0.1, BH + 0.1, 0.04), black, 0, cy, 0.19, false);          // cadre noir autour de l'écran
+  // liserés aux couleurs du club : vert en haut, orange en bas
+  P(new RoundedBoxGeometry(BW + 0.6, 0.12, 0.5, 2, 0.04), green, 0, BY + BH + 0.3, -0.05);
+  P(new RoundedBoxGeometry(BW + 0.6, 0.07, 0.5, 2, 0.03), orange, 0, BY - 0.3, -0.05);
+  // l'écran à LED
+  P(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: boardTex, toneMapped: false }), 0, cy, 0.215, false);
+  // vitre de protection : un reflet très léger
+  P(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.07, roughness: 0.06, metalness: 1, envMapIntensity: 2.2, depthWrite: false }), 0, cy, 0.225, false);
+  // plaque du club sous le tableau, avec le logo
+  const logoTex = new THREE.TextureLoader().load('assets/logo/logo-tc-fains-veel-600.webp', t => { idleFrames = 0; }); logoTex.colorSpace = THREE.SRGBColorSpace; logoTex.anisotropy = 8;
+  const plateW = 3.1, plateH = plateW * 258 / 600 + 0.18;
+  P(new RoundedBoxGeometry(plateW + 0.24, plateH + 0.1, 0.12, 2, 0.04), steel, 0, BY - 0.42 - plateH / 2, 0);
+  P(new THREE.PlaneGeometry(plateW + 0.1, plateH - 0.04), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }), 0, BY - 0.42 - plateH / 2, 0.065, false);
+  P(new THREE.PlaneGeometry(plateW - 0.1, (plateW - 0.1) * 258 / 600), new THREE.MeshStandardMaterial({ map: logoTex, transparent: true, roughness: 0.6 }), 0, BY - 0.42 - plateH / 2, 0.07, false);
+  // poteaux en acier, platines et socles en béton
+  [-1, 1].forEach(sx => {
+    P(new RoundedBoxGeometry(0.28, BY + 0.2, 0.28, 2, 0.03), steel, sx * 3.15, (BY + 0.2) / 2, -0.12);
+    P(new THREE.BoxGeometry(0.62, 0.05, 0.62), steel, sx * 3.15, 0.21, -0.12);
+    P(new RoundedBoxGeometry(0.78, 0.2, 0.78, 2, 0.04), concrete, sx * 3.15, 0.1, -0.12);
+  });
+  // contreventement à l'arrière
+  const brace = (a, b) => { const d = new THREE.Vector3().subVectors(b, a); const m = P(new THREE.CylinderGeometry(0.025, 0.025, d.length(), 8), steel, 0, 0, 0); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); };
+  brace(new THREE.Vector3(-3.15, 0.4, -0.3), new THREE.Vector3(3.15, BY - 0.1, -0.3));
+  brace(new THREE.Vector3(3.15, 0.4, -0.3), new THREE.Vector3(-3.15, BY - 0.1, -0.3));
+  // deux projecteurs sur le dessus, penchés vers l'écran
+  [-1, 1].forEach(sx => {
+    P(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), steel, sx * 2.6, BY + BH + 0.6, -0.05);
+    const lamp = P(new RoundedBoxGeometry(0.42, 0.2, 0.26, 2, 0.04), steel, sx * 2.6, BY + BH + 0.88, 0.1);
+    lamp.rotation.x = 0.55;
+    const lens = P(new THREE.PlaneGeometry(0.36, 0.14), new THREE.MeshBasicMaterial({ color: '#fff6e0', toneMapped: false }), 0, -0.101, 0, false);
+    lamp.add(lens); lens.position.set(0, -0.101, 0.02); lens.rotation.x = Math.PI / 2;
+  });
 }
 // sur le côté du court, tourné vers le centre
 board.position.set(-12, 0.092, -9.5); board.rotation.y = Math.atan2(12, 9.5);
@@ -244,46 +282,80 @@ const BOARD = {
   accueil: { title: 'TC FAINS-VÉEL', rows: [['', 'Tennis et pickleball'], ['', 'Toute l\u2019année']] },
   club: { title: 'TC FAINS-VÉEL', rows: [['', 'Tennis et pickleball'], ['', 'Toute l\u2019année']] },
   jouer: { title: 'TC FAINS-VÉEL', rows: [['', 'Tennis et pickleball'], ['', 'Toute l\u2019année']] },
-  agenda: { title: 'AGENDA', rows: [['Nov.', 'Tournoi indoor'], ['Août', 'Tournoi outdoor'], ['À venir', 'Portes ouvertes'], ['À venir', 'Journée du sport']] },
+  agenda: { title: 'AGENDA', rows: [['Nov.', 'Tournoi indoor', 'Courts couverts'], ['Août', 'Tournoi outdoor', 'Courts extérieurs'], ['À venir', 'Portes ouvertes', 'Au club'], ['À venir', 'Journée du sport', 'Avec la mairie']] },
   contact: { title: 'CONTACT', big: '06 78 59 47 81', rows: [['', 'contact.tcfv@gmail.com'], ['', '27 rue du Stade, Fains-Véel']] }
 };
 let boardMode = null, boardT0 = 0, boardDone = false;
 const FONT = '"Archivo", system-ui, sans-serif';
 const boardLogo = new Image(); boardLogo.onload = () => { boardDone = false; boardT0 = -10; }; boardLogo.src = 'assets/logo/embleme.png';
+/* Rendu « vraies LED » : on dessine le contenu en haute résolution, on le réduit à la grille
+   de LED (une case = une LED), puis on l'affiche en points ronds avec un léger halo lumineux. */
+const LED = 4;                                                      // pas d'une LED, en pixels de texture
+const srcCv = document.createElement('canvas'); srcCv.width = boardCanvas.width; srcCv.height = boardCanvas.height;
+const gridCv = document.createElement('canvas'); gridCv.width = Math.ceil(srcCv.width / LED); gridCv.height = Math.ceil(srcCv.height / LED);
+const tmpCv = document.createElement('canvas'); tmpCv.width = srcCv.width; tmpCv.height = srcCv.height;
+function dotPattern(ctx, color, r) {
+  const c = document.createElement('canvas'); c.width = c.height = LED; const x = c.getContext('2d');
+  x.fillStyle = color; x.beginPath(); x.arc(LED / 2, LED / 2, r, 0, Math.PI * 2); x.fill();
+  return ctx.createPattern(c, 'repeat');
+}
+const OFF = dotPattern(boardCanvas.getContext('2d'), '#0d1914', LED * 0.34);
+const MASK = dotPattern(tmpCv.getContext('2d'), '#fff', LED * 0.47);
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function drawBoard(mode, k) {
-  const c = boardCanvas.getContext('2d'), W = c.canvas.width, H = c.canvas.height, d = BOARD[mode] || BOARD.accueil;
-  const f = window.innerWidth < window.innerHeight ? 1.3 : 1;     // sur téléphone, plus gros caractères
-  c.fillStyle = '#0a1f17'; c.fillRect(0, 0, W, H);
-  // trame de points, comme un écran à LED
-  c.fillStyle = 'rgba(255,255,255,0.035)';
-  for (let y = 6; y < H; y += 12) for (let x = 6; x < W; x += 12) c.fillRect(x, y, 4, 4);
-  const pad = 80;
-  c.textBaseline = 'alphabetic';
-  c.globalAlpha = Math.min(1, k * 3);
-  c.fillStyle = '#ffffff'; c.font = `800 ${Math.round(92 * f)}px ${FONT}`;
-  c.fillText(d.title, pad, 70 + 90 * f);
-  c.fillStyle = '#d2602a'; c.fillRect(pad, 95 + 95 * f, 120, 10);
-  // l'emblème du club en haut à droite, et le nom du club
-  if (boardLogo.complete && boardLogo.naturalWidth) { const lh = 150 * f, lw2 = lh * boardLogo.naturalWidth / boardLogo.naturalHeight; c.drawImage(boardLogo, W - pad - lw2, 46, lw2, lh); }
-  c.fillStyle = 'rgba(255,255,255,0.55)'; c.font = `700 ${Math.round(40 * f)}px ${FONT}`; c.textAlign = 'right';
-  c.fillText('TC FAINS-VÉEL', W - pad - (boardLogo.naturalWidth ? 150 * f * boardLogo.naturalWidth / boardLogo.naturalHeight + 24 : 0), 70 + 90 * f); c.textAlign = 'left';
-  let y = 150 + 170 * f;
+  const d = BOARD[mode] || BOARD.accueil, W = srcCv.width, H = srcCv.height;
+  const f = window.innerWidth < window.innerHeight ? 1.25 : 1;      // sur téléphone, plus gros caractères
+  // 1) le contenu, net, sur fond noir
+  const c = srcCv.getContext('2d');
+  c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  const pad = 96, A = clamp(k * 3, 0, 1);
+  c.textBaseline = 'alphabetic'; c.globalAlpha = A;
+  c.fillStyle = '#ffffff'; c.font = `800 ${Math.round(104 * f)}px ${FONT}`; c.fillText(d.title, pad, 66 + 104 * f);
+  c.fillStyle = '#ff7a33'; c.fillRect(pad, 92 + 104 * f, 150, 12);
+  if (boardLogo.complete && boardLogo.naturalWidth) { const lh = 170 * f, lw2 = lh * boardLogo.naturalWidth / boardLogo.naturalHeight; c.drawImage(boardLogo, W - pad - lw2, 40, lw2, lh); }
+  c.fillStyle = '#9fb3aa'; c.font = `700 ${Math.round(46 * f)}px ${FONT}`; c.textAlign = 'right';
+  c.fillText('TC FAINS-VÉEL', W - pad - (boardLogo.naturalWidth ? 170 * f * boardLogo.naturalWidth / boardLogo.naturalHeight + 28 : 0), 66 + 104 * f); c.textAlign = 'left';
+  let y = 170 + 190 * f;
   if (d.big) {
     c.globalAlpha = clamp(k * 3 - 0.4, 0, 1);
-    c.fillStyle = '#ff8a4c'; c.font = `800 ${Math.round(150 * f)}px ${FONT}`; c.fillText(d.big, pad, y + 30 * f); y += 175 * f;
+    c.fillStyle = '#ff7a33'; c.font = `800 ${Math.round(178 * f)}px ${FONT}`; c.fillText(d.big, pad, y + 26 * f); y += 190 * f;
   }
-  const n = d.rows.length;
+  const n = d.rows.length, rowH = (d.big ? 124 : 138) * f, dateW = 330 * f;
   d.rows.forEach((r, i) => {
-    const a = clamp(k * (n + 2) - i - 0.6, 0, 1);    // les lignes s'allument l'une après l'autre
+    const a = clamp(k * (n + 2) - i - 0.6, 0, 1);                   // les lignes s'allument l'une après l'autre
     if (a <= 0) return;
     c.globalAlpha = a;
-    if (r[0]) { c.fillStyle = '#ff8a4c'; c.font = `700 ${Math.round(68 * f)}px ${FONT}`; c.fillText(r[0].toUpperCase(), pad, y); }
-    c.fillStyle = '#ffffff'; c.font = `700 ${Math.round((d.big ? 70 : 78) * f)}px ${FONT}`;
-    c.fillText(r[1], r[0] ? pad + 340 * f : pad, y);
-    c.globalAlpha = a * 0.18; c.fillStyle = '#ffffff'; c.fillRect(pad, y + 26 * f, W - pad * 2, 3);
-    y += (d.big ? 112 : 128) * f;
+    if (r[0]) {                                                    // case de la date, comme une case de score
+      c.strokeStyle = '#ff7a33'; c.lineWidth = 8; roundRect(c, pad, y - rowH * 0.62, dateW, rowH * 0.8, 10); c.stroke();
+      c.fillStyle = '#ff7a33'; c.font = `800 ${Math.round(64 * f)}px ${FONT}`; c.textAlign = 'center';
+      c.fillText(r[0].toUpperCase(), pad + dateW / 2, y - rowH * 0.04); c.textAlign = 'left';
+    }
+    c.fillStyle = '#ffffff'; c.font = `700 ${Math.round((d.big ? 76 : 84) * f)}px ${FONT}`;
+    c.fillText(r[1], r[0] ? pad + dateW + 44 * f : pad, y);
+    if (r[2]) { c.fillStyle = '#8fa39a'; c.font = `600 ${Math.round(56 * f)}px ${FONT}`; c.textAlign = 'right'; c.fillText(r[2], W - pad, y); c.textAlign = 'left'; }
+    y += rowH;
   });
   c.globalAlpha = 1;
+  // 2) réduction à la grille de LED
+  const g = gridCv.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.clearRect(0, 0, gridCv.width, gridCv.height); g.drawImage(srcCv, 0, 0, gridCv.width, gridCv.height);
+  // 3) affichage : LED éteintes, LED allumées en points ronds, puis halo
+  const o = boardCanvas.getContext('2d');
+  o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1;
+  o.fillStyle = '#030706'; o.fillRect(0, 0, W, H);
+  o.fillStyle = OFF; o.fillRect(0, 0, W, H);
+  const t2 = tmpCv.getContext('2d');
+  t2.globalCompositeOperation = 'source-over'; t2.imageSmoothingEnabled = false;
+  t2.clearRect(0, 0, W, H); t2.drawImage(gridCv, 0, 0, gridCv.width * LED, gridCv.height * LED);
+  t2.globalCompositeOperation = 'destination-in'; t2.fillStyle = MASK; t2.fillRect(0, 0, W, H);
+  o.globalCompositeOperation = 'lighter';
+  o.drawImage(tmpCv, 0, 0);
+  o.imageSmoothingEnabled = true; o.globalAlpha = 0.16;                // halo doux autour des LED
+  o.drawImage(gridCv, -LED * 1.5, -LED * 1.5, W + LED * 3, H + LED * 3);
+  o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
+  // reflet de la vitre en haut de l'écran
+  const gr = o.createLinearGradient(0, 0, W * 0.4, H); gr.addColorStop(0, 'rgba(255,255,255,0.07)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.0)');
+  o.fillStyle = gr; o.fillRect(0, 0, W, H);
   boardTex.needsUpdate = true;
 }
 function updateBoard(mode, t) {
