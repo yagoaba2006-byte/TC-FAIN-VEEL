@@ -90,7 +90,7 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
     img.alt = '';
     img.onload = function () {
       video.style.visibility = 'hidden';
-      setTimeout(finish, 8550);           // même durée que la vidéo
+      setTimeout(finish, 6000);           // même durée que la vidéo (6 s)
     };
     img.onerror = finish;
     img.src = (window.innerHeight > window.innerWidth ? 'assets/video/intro-mobile-anim.webp' : 'assets/video/intro-anim.webp') + '?v=' + Date.now();
