@@ -111,12 +111,16 @@ if (window.Lenis && !window.matchMedia('(prefers-reduced-motion: reduce)').match
     }, 250);
   }
 
-  // un clic du visiteur suffit au navigateur pour autoriser le son
-  if (sound) sound.addEventListener('click', function () {
+  // un clic du visiteur suffit au navigateur pour autoriser le son : sur le bouton, ou n'importe où sur la vidéo
+  function enableSound() {
+    if (!video.muted || intro.hidden) return;
     video.muted = false;
-    video.play();
-    sound.hidden = true;
-  });
+    var p = video.play();
+    if (p && p.catch) p.catch(function () {});
+    if (sound) sound.hidden = true;
+  }
+  if (sound) sound.addEventListener('click', function (e) { e.stopPropagation(); enableSound(); });
+  intro.addEventListener('pointerdown', enableSound);
 
   video.addEventListener('ended', finish);
   if (replay) replay.addEventListener('click', function () { window.scrollTo(0, 0); open(); });
