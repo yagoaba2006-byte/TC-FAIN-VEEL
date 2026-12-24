@@ -65,7 +65,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
 
-const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 700);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.3, 1200);
 
 /* ---------- Lumières : une lumière principale qui tourne, et une douce ---------- */
 scene.add(new THREE.HemisphereLight('#ffffff', '#dedcd6', 0.8));
@@ -117,7 +117,8 @@ function clayTexture() {
   return t;
 }
 const clayBump = clayTexture();
-clayMat.bumpMap = clayBump; clayMat.bumpScale = 0.6; clayMat.roughnessMap = clayBump;
+// terre battue mate : pas de carte de brillance (elle faisait scintiller les courts), relief plus doux
+clayMat.bumpMap = clayBump; clayMat.bumpScale = 0.35; clayMat.roughness = 1;
 const clay = new THREE.Mesh(new THREE.BoxGeometry(W + 2.4, 0.012, L + 5), clayMat);
 clay.position.y = 0.08 + 0.006; clay.receiveShadow = true;
 court.add(clay);
@@ -464,7 +465,7 @@ const UP = new THREE.Vector3(0, 1, 0);
    shift : décale la scène sur le côté pour laisser la place aux textes. */
 const views = {
   accueil: { pos: V(-8, 3, 21),     look: V(1, 3.3, 4),    tall: [V(1.5, 4.2, 22), V(0, 3.4, 2)],    shift: 0 },
-  club:    { pos: V(-128, 125, -66), look: V(-26, 0, 74), tall: [V(40, 175, -78), V(-22, 0, 70)],    shift: 0.22 },
+  club:    { pos: V(-169, 175, -122), look: V(-26, 0, 74), tall: [V(62, 236, -130), V(-22, 0, 70)], shift: 0.22 },
   jouer:   { pos: V(7, 7, 22),      look: V(-1.5, 0.6, -1),  tall: [V(-1, 10, 29), V(0.5, 3.6, 0)],      shift: 0 },
   agenda:  { pos: V(-0.24, 1.8, -0.19), look: V(-13.86, 3.6, -7.15), tall: [V(4.86, 1.9, 3.85), V(-12.0, 3.1, -9.5)], shift: 0 },
   contact: { pos: V(0.13, 1.8, -1.56), look: V(-13.64, 3.6, -6.99), tall: [V(5.1, 1.9, 2.7), V(-12.0, 3.1, -9.5)], shift: 0 }
@@ -670,7 +671,10 @@ function frame(time) {
 
   // vue d'ensemble du lieu : le brouillard s'éloigne pour laisser voir la salle couverte au loin
   const wide = smooth(clamp(1 - Math.abs(ps - 1) * 1.25, 0, 1));
-  scene.fog.near = 22 + wide * 150; scene.fog.far = 80 + wide * 330;
+  scene.fog.near = 22 + wide * 380; scene.fog.far = 80 + wide * 760;
+  // plan proche repoussé quand la caméra est haute : la profondeur reste précise et les courts ne scintillent plus vus de loin
+  const near = 0.3 + wide * 6;
+  if (Math.abs(camera.near - near) > 0.01) { camera.near = near; camera.updateProjectionMatrix(); }
   SITE.setSatellite(smooth(clamp(1 - Math.abs(ps - 1) * 1.6, 0, 1)));
 
   // la lumière tourne avec le défilement : les ombres glissent sur le court
